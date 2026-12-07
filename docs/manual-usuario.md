@@ -76,7 +76,7 @@ No necesitas cuenta.
 1. En la pantalla de ingreso toca **Soy apoderado/a y quiero inscribir a mi hijo/a**.
 2. Elige la **organización del programa** y toca **Continuar**.
 3. Toca **Inscribir un niño** y elige la **versión**. Solo aparecen versiones en curso o por venir. Si hay una sola, ya viene elegida.
-4. Completa los **datos del niño/a**. Todos son obligatorios:
+4. Completa los **datos del niño/a**. Arriba hay un botón **Ver política de privacidad**, que abre la política en una ventana aparte (se cierra con **Cerrar**). Todos los datos son obligatorios:
    - Nombre completo.
    - Fecha de nacimiento (AAAA-MM-DD).
    - Curso o nivel.
@@ -84,7 +84,7 @@ No necesitas cuenta.
    - **Región** y **comuna** donde vive.
 5. La app **sugiere colegios o zonas cercanos**, ordenados así: tu comuna, tu región, regiones vecinas y el resto. Elige donde participará el niño. Con "Ver todas" ves la lista completa.
 6. Sube la **foto del niño/a**. Se usa para reconocerlo en la foto del grupo. Puedes tomarla o subirla desde la galería.
-7. Lee el **consentimiento informado**. Indica la finalidad (registrar asistencia con foto del curso), el plazo de conservación y que puedes retirar tu autorización cuando quieras.
+7. Lee el **consentimiento informado**. También puedes abrir la **política de privacidad** con su botón. Indica la finalidad (registrar asistencia con foto del curso), el plazo de conservación y que puedes retirar tu autorización cuando quieras.
 8. Ingresa los **datos del tutor legal** (RUN y nombre completo).
 9. **Firma** con el dedo o el mouse y toca **Firmar y enviar**.
 10. Al terminar puedes **Inscribir otro niño** o **Volver al inicio**.

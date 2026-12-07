@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 
 import { Screen, ScreenHeader } from '@/components/Screen';
 import { Card } from '@/components/Card';
+import { PrivacyPolicyButton } from '@/components/PrivacyPolicy';
 import { Button } from '@/components/Button';
 import { useAppStore } from '@/store/AppStore';
 import { useConsentFlow } from '@/store/ConsentFlow';
@@ -62,6 +63,9 @@ export default function Consentimiento1a() {
         <Row label="Revocación" value="Puedes retirar tu autorización cuando quieras" />
       </Card>
 
+      <View style={{ marginTop: spacing.md }}>
+        <PrivacyPolicyButton />
+      </View>
       <Pressable onPress={() => setShowDoc(true)} style={styles.linkWrap}>
         <Text style={styles.link}>Ver documento completo</Text>
       </Pressable>
