@@ -42,15 +42,20 @@ export default function CoordinadorTutores() {
   // Zonas donde aún se puede asignar (la versión no ha iniciado).
   const openZones = myZones.filter((z) => !lockedZone(z));
 
+  const createAndAssign = (zoneId: string, mail: string): string | null => {
+    if (!orgId || !active) return 'No hay versión activa.';
+    if (!isValidEmail(mail)) return 'Ingresa un correo válido.';
+    if (!myZones.includes(zoneId) || lockedZone(zoneId)) return 'La versión ya inició en esta zona.';
+    const res = inviteUser(orgId, mail.trim(), 'tutor');
+    if ('error' in res) return res.error;
+    assignStaff(active.id, res.id, zoneId);
+    return null;
+  };
+
   const handleCreate = () => {
-    if (!orgId || !active) return;
-    if (!isValidEmail(email)) return setMsg({ tone: 'error', text: 'Ingresa un correo válido.' });
-    if (!zoneForNew || !myZones.includes(zoneForNew) || lockedZone(zoneForNew)) {
-      return setMsg({ tone: 'error', text: 'Elige una de tus zonas que aún no haya iniciado.' });
-    }
-    const res = inviteUser(orgId, email.trim(), 'tutor');
-    if ('error' in res) return setMsg({ tone: 'error', text: res.error });
-    assignStaff(active.id, res.id, zoneForNew);
+    if (!zoneForNew) return setMsg({ tone: 'error', text: 'Elige una de tus zonas que aún no haya iniciado.' });
+    const err = createAndAssign(zoneForNew, email);
+    if (err) return setMsg({ tone: 'error', text: err });
     setMsg({ tone: 'success', text: `Tutor habilitado y asignado a ${getZone(zoneForNew)?.name}. Crea su cuenta en su primer ingreso.` });
     setEmail('');
   };
@@ -65,75 +70,164 @@ export default function CoordinadorTutores() {
       />
       {myZones.length === 0 ? <Banner tone="warning" text="No tienes zonas a cargo en esta versión." /> : null}
 
+      {myZones.length > 0 ? (
+        <>
+          <Text style={styles.sectionLabel}>Crear un tutor</Text>
+          {openZones.length === 0 ? (
+            <Banner tone="neutral" text="No hay zonas a tu cargo donde la versión aún no haya iniciado." />
+          ) : (
+            <>
+              {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
+              <Field label="Correo del tutor" value={email} onChangeText={setEmail} placeholder="tutor@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
+              <Select
+                label="Zona"
+                placeholder="Elige una zona"
+                value={zoneForNew}
+                onChange={setZoneForNew}
+                options={openZones.map((z) => ({ value: z, label: getZone(z)?.name ?? z }))}
+              />
+              <Button label="Habilitar y asignar tutor" onPress={handleCreate} disabled={!isValidEmail(email) || !zoneForNew} />
+            </>
+          )}
+
+          <Text style={styles.sectionLabel}>Zonas y tutores</Text>
+        </>
+      ) : null}
+
       {myZones.map((zoneId) => {
-        const locked = lockedZone(zoneId);
         const assignment = active ? getZoneAssignment(active.id, zoneId) : undefined;
         const assigned = assignedTo(zoneId);
-        const candidates = tutors.filter((t) => !assigned.some((a) => a.id === t.id));
         return (
-          <View key={zoneId} style={styles.card}>
-            <Text style={styles.zoneName}>{getZone(zoneId)?.name ?? zoneId}</Text>
-            <Text style={styles.meta}>
-              {assignment ? `Inicia el ${formatDate(assignment.startDate)}` : 'Sin fechas'}
-              {locked ? ' · ya inició: asignación bloqueada' : ''}
-            </Text>
-            {assigned.length === 0 ? (
-              <Text style={styles.empty}>Sin tutores asignados.</Text>
-            ) : (
-              assigned.map((t) => (
-                <View key={t.id} style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.tName}>{t.name || t.email}</Text>
-                    <Text style={styles.meta}>{t.email}{t.status === 'invitado' ? ' · invitado' : ''}</Text>
-                  </View>
-                  {locked ? (
-                    <Text style={styles.lock}>🔒</Text>
-                  ) : (
-                    <Pressable onPress={() => active && unassignStaff(active.id, t.id, zoneId)} accessibilityRole="button">
-                      <Text style={styles.remove}>Quitar</Text>
-                    </Pressable>
-                  )}
-                </View>
-              ))
-            )}
-            {!locked && candidates.length > 0 ? (
-              <View style={{ marginTop: spacing.sm }}>
-                <Select
-                  label="Asignar un tutor existente"
-                  placeholder="Elige un tutor"
-                  value={null}
-                  onChange={(id) => active && assignStaff(active.id, id, zoneId)}
-                  options={candidates.map((t) => ({ value: t.id, label: t.name || t.email, sublabel: t.name ? t.email : undefined }))}
-                />
-              </View>
-            ) : null}
-          </View>
+          <ZoneCard
+            key={zoneId}
+            name={getZone(zoneId)?.name ?? zoneId}
+            startText={assignment ? `Inicia el ${formatDate(assignment.startDate)}` : 'Sin fechas'}
+            locked={lockedZone(zoneId)}
+            assigned={assigned}
+            candidates={tutors.filter((t) => !assigned.some((a) => a.id === t.id))}
+            defaultOpen={myZones.length === 1}
+            onAssign={(id) => active && assignStaff(active.id, id, zoneId)}
+            onRemove={(id) => active && unassignStaff(active.id, id, zoneId)}
+            onCreate={(mail) => createAndAssign(zoneId, mail)}
+          />
         );
       })}
-
-      <Text style={styles.sectionLabel}>Crear un tutor</Text>
-      {openZones.length === 0 ? (
-        <Banner tone="neutral" text="No hay zonas a tu cargo donde la versión aún no haya iniciado." />
-      ) : (
-        <>
-          {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
-          <Field label="Correo del tutor" value={email} onChangeText={setEmail} placeholder="tutor@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
-          <Select
-            label="Zona"
-            placeholder="Elige una zona"
-            value={zoneForNew}
-            onChange={setZoneForNew}
-            options={openZones.map((z) => ({ value: z, label: getZone(z)?.name ?? z }))}
-          />
-          <Button label="Habilitar y asignar tutor" onPress={handleCreate} disabled={!isValidEmail(email) || !zoneForNew} />
-        </>
-      )}
     </Screen>
+  );
+}
+
+const NEW = '__new__';
+type TutorUser = { id: string; name: string; email: string; status?: string };
+
+function ZoneCard({
+  name,
+  startText,
+  locked,
+  assigned,
+  candidates,
+  defaultOpen,
+  onAssign,
+  onRemove,
+  onCreate,
+}: {
+  name: string;
+  startText: string;
+  locked: boolean;
+  assigned: TutorUser[];
+  candidates: TutorUser[];
+  defaultOpen: boolean;
+  onAssign: (userId: string) => void;
+  onRemove: (userId: string) => void;
+  onCreate: (email: string) => string | null;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [creating, setCreating] = useState(false);
+  const [mail, setMail] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = () => {
+    const err = onCreate(mail);
+    if (err) return setError(err);
+    setMail('');
+    setError(null);
+    setCreating(false);
+  };
+
+  return (
+    <View style={styles.card}>
+      <Pressable onPress={() => setOpen((o) => !o)} style={styles.head} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.zoneName}>{name}</Text>
+          <Text style={styles.meta}>
+            {startText}{locked ? ' · bloqueada 🔒' : ''}
+          </Text>
+          <Text style={styles.meta}>{assigned.length} {assigned.length === 1 ? 'tutor' : 'tutores'}</Text>
+        </View>
+        <Text style={styles.chev}>{open ? '⌃' : '⌄'}</Text>
+      </Pressable>
+
+      {open ? (
+        <View>
+          {assigned.length === 0 ? (
+            <Text style={styles.empty}>Sin tutores asignados.</Text>
+          ) : (
+            assigned.map((t) => (
+              <View key={t.id} style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.tName}>{t.name || t.email}</Text>
+                  <Text style={styles.meta}>{t.email}{t.status === 'invitado' ? ' · invitado' : ''}</Text>
+                </View>
+                {locked ? (
+                  <Text style={styles.lock}>🔒</Text>
+                ) : (
+                  <Pressable onPress={() => onRemove(t.id)} accessibilityRole="button">
+                    <Text style={styles.remove}>Quitar</Text>
+                  </Pressable>
+                )}
+              </View>
+            ))
+          )}
+          {locked ? (
+            <Text style={styles.empty}>La versión ya inició en esta zona. Solo un administrador puede cambiar los tutores.</Text>
+          ) : (
+            <View style={{ marginTop: spacing.sm }}>
+              <Select
+                label="Asignar tutor"
+                placeholder="Elige un tutor o crea uno nuevo"
+                value={null}
+                onChange={(id) => {
+                  if (id === NEW) setCreating(true);
+                  else onAssign(id);
+                }}
+                options={[
+                  { value: NEW, label: '+ Crear tutor nuevo', sublabel: 'Se asigna a esta zona automáticamente' },
+                  ...candidates.map((t) => ({ value: t.id, label: t.name || t.email, sublabel: t.name ? t.email : undefined })),
+                ]}
+              />
+              {creating ? (
+                <View style={styles.newBox}>
+                  <Field label="Correo del nuevo tutor" value={mail} onChangeText={setMail} placeholder="tutor@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
+                  {error ? <Banner tone="error" text={error} /> : null}
+                  <Button label={`Crear y asignar a ${name}`} onPress={submit} disabled={!isValidEmail(mail)} />
+                  <Pressable onPress={() => { setCreating(false); setError(null); setMail(''); }}>
+                    <Text style={styles.cancel}>Cancelar</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: colors.borderSoft, borderRadius: radius.md, padding: spacing.lg, marginTop: spacing.md },
+  head: { flexDirection: 'row', alignItems: 'center' },
+  chev: { fontSize: 16, color: colors.textSecondary, marginLeft: spacing.sm },
+  newBox: { marginTop: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md },
+  cancel: { fontFamily: fonts.medium, fontSize: fontSize.caption, color: colors.textSecondary, textAlign: 'center', paddingTop: spacing.sm },
   zoneName: { fontFamily: fonts.medium, fontSize: fontSize.body, color: colors.textPrimary },
   meta: { fontFamily: fonts.regular, fontSize: fontSize.caption, color: colors.textSecondary, marginTop: 2 },
   empty: { fontFamily: fonts.regular, fontSize: fontSize.caption, color: colors.textMuted, marginTop: spacing.sm },
@@ -147,7 +241,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
 });
