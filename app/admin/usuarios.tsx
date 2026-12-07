@@ -48,7 +48,7 @@ export default function AdminUsuarios() {
       setMsg(res.error);
       return;
     }
-    setMsg(`Invitación habilitada para ${res.email}. La persona crea su cuenta en su primer ingreso.`);
+    setMsg(`Invitación enviada a ${res.email}. La persona completa su registro en su primer ingreso.`);
     setEmail('');
   };
 
@@ -65,7 +65,7 @@ export default function AdminUsuarios() {
         const res = inviteUser(orgId, mail, r);
         if (!('error' in res)) created += 1;
       });
-      setMsg(`Carga masiva: ${created} usuarios habilitados desde ${file.name}.`);
+      setMsg(`Carga masiva: ${created} invitaciones enviadas desde ${file.name}.`);
     } catch {
       setMsg('No se pudo leer el archivo. Revisa el formato.');
     }
@@ -131,8 +131,8 @@ export default function AdminUsuarios() {
         );
       })}
 
-      <Text style={styles.sectionLabel}>Habilitar usuario</Text>
-      <Banner tone="neutral" text="Habilitas el correo con un rol. La persona crea su nombre, clave y selfie en su primer ingreso." />
+      <Text style={styles.sectionLabel}>Invitar usuario</Text>
+      <Banner tone="neutral" text="Envías una invitación al correo con un rol. La persona crea su nombre, clave y selfie en su primer ingreso." />
       <Field label="Correo" value={email} onChangeText={setEmail} placeholder="persona@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
       <Select
         label="Rol"
@@ -141,7 +141,7 @@ export default function AdminUsuarios() {
         options={[{ value: 'tutor', label: 'Tutor' }, { value: 'coordinador', label: 'Coordinador' }]}
         searchable={false}
       />
-      <Button label="Habilitar usuario" onPress={handleCreate} disabled={!canCreate} />
+      <Button label="Enviar invitación" onPress={handleCreate} disabled={!canCreate} />
 
       <Text style={styles.sectionLabel}>Carga masiva</Text>
       <View style={{ gap: spacing.sm }}>
