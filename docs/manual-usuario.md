@@ -116,10 +116,17 @@ La foto se conserva hasta un mes después de la fecha de término de la zona en 
 
 ## 6. Coordinador
 
-Ves las zonas que tienes a cargo en cada versión. No pasas asistencia. Tus opciones son:
-- **Inscritos de mis zonas.**
+Ves las zonas que tienes a cargo en cada versión. No pasas asistencia. El menú está ordenado por prioridad: primero el seguimiento y después la inscripción.
+
+**Seguimiento**
 - **Seguimiento de asistencia** (resumen visual y % por zona).
 - **Monitoreo de asistencia** (detalle por niño y CSV).
+- **Inscritos de mis zonas.**
+
+**Inscripción**
+- **Iniciar inscripción (QR)** e **Inscribir yo mismo**, igual que el tutor (ver [sección 5](#5-tutor)).
+- Solo puedes inscribir en las zonas que tienes a cargo. Si no tienes zonas asignadas, ambas opciones quedan deshabilitadas.
+- Al terminar, la app vuelve a tu menú principal.
 
 ## 7. Administrador
 

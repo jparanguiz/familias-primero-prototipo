@@ -8,12 +8,14 @@ import { VersionPicker, useActiveVersion } from '@/components/VersionPicker';
 import { Tile } from '@/components/Tile';
 import { Card } from '@/components/Card';
 import { Banner } from '@/components/Banner';
+import { useSession } from '@/store/SessionStore';
 import { useAppStore } from '@/store/AppStore';
 import { useVisibleZoneIds } from '@/store/useScope';
 import { colors, fonts, fontSize, spacing } from '@/theme';
 
 export default function CoordinadorHome() {
   const router = useRouter();
+  const { session } = useSession();
   const { getZone, listStudents } = useAppStore();
   const { activeVersionId } = useActiveVersion();
   const myZones = useVisibleZoneIds(activeVersionId);
@@ -46,9 +48,20 @@ export default function CoordinadorHome() {
       ) : null}
 
       <Text style={styles.sectionLabel}>Seguimiento</Text>
-      <Tile title="Inscritos de mis zonas" onPress={() => router.push('/inscritos')} />
       <Tile title="Seguimiento de asistencia" description="Resumen visual y % por zona" onPress={() => router.push('/seguimiento')} />
       <Tile title="Monitoreo de asistencia" description="Detalle por niño · exportar CSV" onPress={() => router.push('/monitoreo')} />
+      <Tile title="Inscritos de mis zonas" onPress={() => router.push('/inscritos')} />
+
+      <Text style={styles.sectionLabel}>Inscripción</Text>
+      <Tile title="Iniciar inscripción (QR)" description="Comparte el QR al apoderado" disabled={myZones.length === 0} onPress={() => router.push('/tutor/qr')} />
+      <Tile
+        title="Inscribir yo mismo"
+        description="Onboarding directo de un niño"
+        disabled={myZones.length === 0}
+        onPress={() =>
+          router.push({ pathname: '/onboarding', params: { channel: 'tutor', by: session?.userId ?? '' } })
+        }
+      />
     </Screen>
   );
 }
