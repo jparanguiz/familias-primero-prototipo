@@ -8,16 +8,20 @@ import { Field } from '@/components/Field';
 import { useConsentFlow } from '@/store/ConsentFlow';
 import { Relationship } from '@/domain/types';
 import { formatRun, isValidRun } from '@/domain/run';
+import { formatPhone, isValidPhone } from '@/domain/phone';
+import { isValidEmail } from '@/domain/auth';
 import { colors, fonts, fontSize, radius, spacing } from '@/theme';
 
 const RELATIONSHIPS: Relationship[] = ['Madre', 'Padre', 'Tutor legal'];
 
 export default function TutorLegal1b() {
   const router = useRouter();
-  const { run, fullName, relationship, setGuardian } = useConsentFlow();
+  const { run, fullName, relationship, phone, email, setGuardian } = useConsentFlow();
 
   const [runText, setRunText] = useState(run);
   const [name, setName] = useState(fullName);
+  const [phoneText, setPhoneText] = useState(phone);
+  const [emailText, setEmailText] = useState(email);
   const [rel, setRel] = useState<Relationship>(relationship);
   const [frontTaken, setFrontTaken] = useState(false);
   const [backTaken, setBackTaken] = useState(false);
@@ -25,7 +29,9 @@ export default function TutorLegal1b() {
 
   const runValid = useMemo(() => isValidRun(runText), [runText]);
   const nameValid = name.trim().length >= 3;
-  const canContinue = runValid && nameValid;
+  const phoneValid = isValidPhone(phoneText);
+  const emailValid = !emailText.trim() || isValidEmail(emailText);
+  const canContinue = runValid && nameValid && phoneValid && emailValid;
 
   const runHint = !runText
     ? undefined
@@ -37,7 +43,13 @@ export default function TutorLegal1b() {
   const handleContinue = () => {
     setTouched(true);
     if (!canContinue) return;
-    setGuardian({ run: formatRun(runText), fullName: name.trim(), relationship: rel });
+    setGuardian({
+      run: formatRun(runText),
+      fullName: name.trim(),
+      relationship: rel,
+      phone: formatPhone(phoneText),
+      email: emailText.trim(),
+    });
     router.push('/onboarding/1c');
   };
 
@@ -73,6 +85,31 @@ export default function TutorLegal1b() {
         hintTone="error"
       />
 
+      <Field
+        label="Teléfono de contacto"
+        value={phoneText}
+        onChangeText={setPhoneText}
+        placeholder="+56 9 1234 5678"
+        keyboardType="phone-pad"
+        hint={
+          phoneText && !phoneValid
+            ? 'Ingresa un teléfono de 9 dígitos.'
+            : touched && !phoneText
+              ? 'Ingresa un teléfono: el equipo del programa lo usará para contactarte.'
+              : 'Te llamará el equipo del programa si hace falta.'
+        }
+        hintTone={(phoneText && !phoneValid) || (touched && !phoneText) ? 'error' : undefined}
+      />
+      <Field
+        label="Correo (opcional)"
+        value={emailText}
+        onChangeText={setEmailText}
+        placeholder="nombre@correo.cl"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        hint={emailText && !emailValid ? 'El correo no es válido.' : undefined}
+        hintTone="error"
+      />
       <Text style={styles.label}>Vínculo con el alumno</Text>
       <View style={styles.relRow}>
         {RELATIONSHIPS.map((r) => {

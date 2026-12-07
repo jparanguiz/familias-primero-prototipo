@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { Screen, ScreenHeader } from '@/components/Screen';
 import { Button } from '@/components/Button';
@@ -26,6 +27,7 @@ const CELL: Record<DayCellStatus, { short: string; color: string; bg: string }> 
 };
 
 export default function Monitoreo() {
+  const router = useRouter();
   const { listStudents, listAttendance, getZone } = useAppStore();
   const { session } = useSession();
   const isAdmin = session?.role === 'admin' || session?.role === 'superusuario';
@@ -181,6 +183,7 @@ export default function Monitoreo() {
               matrix={matrix}
               open={open.includes(zoneId)}
               onToggle={() => toggle(zoneId)}
+              onOpenStudent={(id) => router.push({ pathname: '/ficha', params: { id } })}
             />
           ))}
           <View style={{ paddingHorizontal: spacing.xl }}>
@@ -192,7 +195,19 @@ export default function Monitoreo() {
   );
 }
 
-function ZoneBlock({ title, matrix, open, onToggle }: { title: string; matrix: MonitorMatrix; open: boolean; onToggle: () => void }) {
+function ZoneBlock({
+  title,
+  matrix,
+  open,
+  onToggle,
+  onOpenStudent,
+}: {
+  title: string;
+  matrix: MonitorMatrix;
+  open: boolean;
+  onToggle: () => void;
+  onOpenStudent: (studentId: string) => void;
+}) {
   const totalPresent = matrix.rows.reduce((a, r) => a + r.presentCount, 0);
   const totalSessions = matrix.rows.reduce((a, r) => a + r.totalSessions, 0);
   const groupPct = totalSessions > 0 ? Math.round((totalPresent / totalSessions) * 100) : 0;
@@ -222,7 +237,14 @@ function ZoneBlock({ title, matrix, open, onToggle }: { title: string; matrix: M
               const pct = r.totalSessions > 0 ? Math.round((r.presentCount / r.totalSessions) * 100) : 0;
               return (
                 <View key={r.student.id} style={styles.row}>
-                  <Text style={styles.nameCell} numberOfLines={1}>{r.student.name}</Text>
+                  <Pressable
+                    onPress={() => onOpenStudent(r.student.id)}
+                    style={styles.nameCell}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Ver ficha de ${r.student.name}`}
+                  >
+                    <Text style={styles.nameLink} numberOfLines={1}>{r.student.name}</Text>
+                  </Pressable>
                   {matrix.days.map((d) => {
                     const c = CELL[r.cells[d.dateIso]];
                     return (
@@ -267,7 +289,8 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
   headerText: { fontFamily: fonts.medium, color: colors.textSecondary, fontSize: 11 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
-  nameCell: { width: COL_NAME, fontFamily: fonts.regular, fontSize: fontSize.caption, color: colors.textPrimary, paddingRight: spacing.sm },
+  nameCell: { width: COL_NAME, paddingRight: spacing.sm },
+  nameLink: { fontFamily: fonts.regular, fontSize: fontSize.caption, color: colors.primaryDark, textDecorationLine: 'underline' },
   dayCell: { width: COL_DAY, textAlign: 'center' },
   cellBox: { height: 26, borderRadius: radius.sm / 2, alignItems: 'center', justifyContent: 'center', marginHorizontal: 2 },
   cellText: { fontFamily: fonts.semibold, fontSize: 12 },

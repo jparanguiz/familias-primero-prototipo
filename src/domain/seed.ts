@@ -163,6 +163,8 @@ export const SEED_CONSENTS: Consent[] = [...STUDENTS_Z1.slice(0, 20), ...STUDENT
     fullName: `Apoderado/a de ${s.name.split(' ')[0]}`,
     relationship: i % 2 === 0 ? 'Madre' : 'Padre',
     verified: true,
+    phone: `+56 9 ${5000 + i * 37} ${String(1000 + i * 53).slice(0, 4)}`,
+    email: `apoderado${i + 1}@correo.cl`,
   },
   signaturePng: 'seed-signature',
   documentHash: `hash_${s.id}`,

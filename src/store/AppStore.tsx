@@ -177,6 +177,15 @@ function mergeSeed<T extends { id: string }>(saved: T[] | undefined, seed: T[]):
   return [...base, ...seed.filter((x) => !ids.has(x.id))];
 }
 
+/** Consentimientos de ejemplo guardados antes de existir el contacto: se les completa teléfono y correo. */
+function withSeedContacts(consents: Consent[]): Consent[] {
+  return consents.map((c) => {
+    if (c.guardian.phone) return c;
+    const seed = SEED_CONSENTS.find((x) => x.id === c.id);
+    return seed ? { ...c, guardian: { ...c.guardian, phone: seed.guardian.phone, email: seed.guardian.email } } : c;
+  });
+}
+
 /** Zonas de ejemplo guardadas antes de existir la ubicación: se les completa región y comuna. */
 function withSeedLocation(zones: Zone[]): Zone[] {
   return zones.map((z) => {
@@ -252,7 +261,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
             staffAssignments: parsed.staffAssignments ?? SEED_STAFF_ASSIGNMENTS,
             // Se suman los ejemplos nuevos que falten (por id) sin tocar lo ya guardado.
             students: mergeSeed(parsed.students, SEED_STUDENTS),
-            consents: mergeSeed(parsed.consents, SEED_CONSENTS),
+            consents: withSeedContacts(mergeSeed(parsed.consents, SEED_CONSENTS)),
             attendance: mergeSeed(parsed.attendance, SEED_ATTENDANCE),
           }));
         }

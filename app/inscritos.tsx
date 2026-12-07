@@ -67,7 +67,14 @@ export default function Inscritos() {
       {filtered.map((v) => (
         <View key={v.student.id} style={styles.card}>
           <View style={styles.cardTop}>
-            <Text style={styles.name}>{v.student.name}</Text>
+            <Pressable
+              onPress={() => router.push({ pathname: '/ficha', params: { id: v.student.id } })}
+              style={{ flex: 1, paddingRight: spacing.sm }}
+              accessibilityRole="link"
+              accessibilityLabel={`Ver ficha de ${v.student.name}`}
+            >
+              <Text style={[styles.name, styles.nameLink]}>{v.student.name}</Text>
+            </Pressable>
             {v.isEnrolled ? (
               <Text style={[styles.pill, styles.pillGreen]}>Con foto</Text>
             ) : v.hasActiveConsent ? (
@@ -114,6 +121,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: colors.borderSoft, borderRadius: radius.md, padding: spacing.lg, marginBottom: spacing.md },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   name: { fontFamily: fonts.medium, fontSize: fontSize.body, color: colors.textPrimary },
+  nameLink: { color: colors.primaryDark, textDecorationLine: 'underline' },
   pill: {
     fontFamily: fonts.medium,
     fontSize: 11,

@@ -139,6 +139,9 @@ export interface Guardian {
   fullName: string;
   relationship: Relationship;
   verified: boolean;
+  /** Contacto del apoderado (los tutores del programa lo usan para llamarlo). */
+  phone?: string;
+  email?: string;
 }
 
 /** Canal por el que se inscribió al niño. */
