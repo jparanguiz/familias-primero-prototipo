@@ -26,6 +26,7 @@ export default function CoordinadorTutores() {
   const myZones = useVisibleZoneIds(active?.id ?? null);
   const tutors = (orgId ? usersInOrg(orgId) : []).filter((u) => u.role === 'tutor');
 
+  const [showCreate, setShowCreate] = useState(false);
   const [email, setEmail] = useState('');
   const [zoneForNew, setZoneForNew] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -58,6 +59,7 @@ export default function CoordinadorTutores() {
     if (err) return setMsg({ tone: 'error', text: err });
     setMsg({ tone: 'success', text: `Tutor habilitado y asignado a ${getZone(zoneForNew)?.name}. Crea su cuenta en su primer ingreso.` });
     setEmail('');
+    setShowCreate(false);
   };
 
   return (
@@ -72,11 +74,20 @@ export default function CoordinadorTutores() {
 
       {myZones.length > 0 ? (
         <>
-          <Text style={styles.sectionLabel}>Crear un tutor</Text>
+          <View style={{ marginTop: spacing.lg }}>
+            <Button
+              label={showCreate ? 'Cerrar' : 'Crear tutor'}
+              variant={showCreate ? 'secondary' : 'primary'}
+              onPress={() => { setShowCreate((v) => !v); setMsg(null); }}
+              disabled={openZones.length === 0}
+            />
+          </View>
           {openZones.length === 0 ? (
             <Banner tone="neutral" text="No hay zonas a tu cargo donde la versión aún no haya iniciado." />
-          ) : (
-            <>
+          ) : null}
+          {msg && !showCreate ? <Banner tone={msg.tone} text={msg.text} /> : null}
+          {showCreate && openZones.length > 0 ? (
+            <View style={styles.newBox}>
               {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
               <Field label="Correo del tutor" value={email} onChangeText={setEmail} placeholder="tutor@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
               <Select
@@ -87,8 +98,8 @@ export default function CoordinadorTutores() {
                 options={openZones.map((z) => ({ value: z, label: getZone(z)?.name ?? z }))}
               />
               <Button label="Habilitar y asignar tutor" onPress={handleCreate} disabled={!isValidEmail(email) || !zoneForNew} />
-            </>
-          )}
+            </View>
+          ) : null}
 
           <Text style={styles.sectionLabel}>Zonas y tutores</Text>
         </>

@@ -129,7 +129,7 @@ Ves las zonas que tienes a cargo en cada versión. No pasas asistencia. El menú
 - Al terminar, la app vuelve a tu menú principal.
 
 **Equipo: Tutores de mis zonas**
-- Arriba está **Crear un tutor** (correo y zona). Debajo, cada zona es una tarjeta que se **abre y cierra** para ver sus tutores.
+- Arriba está el botón **Crear tutor**, que abre el formulario (correo y zona). Debajo, cada zona es una tarjeta que se **abre y cierra** para ver sus tutores.
 - En cada zona, la lista **Asignar tutor** permite elegir un tutor que ya existe o **+ Crear tutor nuevo**, que lo crea y lo asigna a esa zona al instante. También puedes **quitar** tutores de la zona.
 - Solo puedes hacerlo **mientras la versión no haya iniciado en la zona**, es decir, antes de su fecha de inicio. Después, la asignación queda bloqueada (🔒) y solo un administrador o superusuario puede cambiarla desde **Usuarios del equipo**.
 
