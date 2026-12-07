@@ -143,7 +143,7 @@ Gestionas el programa de tu organización. El inicio tiene dos grupos.
   - **Agregar zona** a una versión: suma una zona existente o crea una nueva. Al sumarla indicas sus fechas de inicio y término.
   - **Crear una zona nueva:** nombre, dirección, **región y comuna**, tipo y contacto responsable. La región y la comuna se usan para sugerir la zona más cercana a cada niño.
   - **Carga masiva** desde `.xlsx` o `.csv`, con una plantilla descargable. Columnas: `nombre`, `direccion`, `region`, `comuna`, `tipo`, `contacto_*`, y opcionales `version`, `inicio`, `fin`. Si el archivo trae versión y fecha de inicio válidas, la zona se suma a esa versión.
-- **Usuarios del equipo:** habilita tutores y coordinadores con su correo y los asigna a zonas por versión. También hay carga masiva. Es el único lugar donde se puede cambiar la asignación de un tutor en una zona que ya inició (el coordinador no puede).
+- **Usuarios del equipo:** invita a tutores y coordinadores con su correo (botón **Enviar invitación**) y los asigna a zonas por versión. También hay carga masiva. Es el único lugar donde se puede cambiar la asignación de un tutor en una zona que ya inició (el coordinador no puede).
 
 ### Programa
 - **Inscritos por versión:** todas las zonas.

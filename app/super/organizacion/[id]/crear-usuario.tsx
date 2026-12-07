@@ -37,7 +37,7 @@ export default function CrearUsuario() {
   };
 
   return (
-    <Screen footer={<Button label="Crear usuario" onPress={handleCreate} disabled={!isValidEmail(email)} />}>
+    <Screen footer={<Button label="Enviar invitación" onPress={handleCreate} disabled={!isValidEmail(email)} />}>
       <ScreenHeader
         showBack
         backLabel="Organización"
@@ -45,7 +45,7 @@ export default function CrearUsuario() {
         subtitle={org ? org.name : undefined}
       />
 
-      <Banner tone="neutral" text="Habilitas el correo con un rol. La persona crea su nombre, clave y selfie en su primer ingreso." />
+      <Banner tone="neutral" text="Envías una invitación al correo con un rol. La persona crea su nombre, clave y selfie en su primer ingreso." />
 
       <Select label="Rol" value={role} onChange={(v) => setRole(v as StaffRole)} options={ROLES} searchable={false} />
       <Field
