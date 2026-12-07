@@ -19,8 +19,8 @@ export default function ApoderadoHome() {
       <RoleHeader />
       <Text style={styles.title}>Inscribe a tus hijos</Text>
       <Text style={styles.subtitle}>
-        Puedes inscribir a cuantos niños quieras. Para cada uno eliges la versión y
-        la zona, subes una foto y firmas el consentimiento.
+        Puedes inscribir a cuantos niños quieras. Para cada uno eliges la versión,
+        indicas dónde vive para elegir una zona cercana, subes una foto y firmas el consentimiento.
       </Text>
 
       <Tile
