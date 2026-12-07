@@ -128,6 +128,10 @@ Ves las zonas que tienes a cargo en cada versión. No pasas asistencia. El menú
 - Solo puedes inscribir en las zonas que tienes a cargo. Si no tienes zonas asignadas, ambas opciones quedan deshabilitadas.
 - Al terminar, la app vuelve a tu menú principal.
 
+**Equipo: Tutores de mis zonas**
+- Puedes **crear tutores** (con su correo) y **asignarlos** a tus zonas en la versión elegida. También puedes asignar tutores que ya existen en la organización o quitarlos.
+- Solo puedes hacerlo **mientras la versión no haya iniciado en la zona**, es decir, antes de su fecha de inicio. Después, la asignación queda bloqueada (🔒) y solo un administrador o superusuario puede cambiarla desde **Usuarios del equipo**.
+
 ## 7. Administrador
 
 Gestionas el programa de tu organización. El inicio tiene dos grupos.
@@ -138,7 +142,7 @@ Gestionas el programa de tu organización. El inicio tiene dos grupos.
   - **Agregar zona** a una versión: suma una zona existente o crea una nueva. Al sumarla indicas sus fechas de inicio y término.
   - **Crear una zona nueva:** nombre, dirección, **región y comuna**, tipo y contacto responsable. La región y la comuna se usan para sugerir la zona más cercana a cada niño.
   - **Carga masiva** desde `.xlsx` o `.csv`, con una plantilla descargable. Columnas: `nombre`, `direccion`, `region`, `comuna`, `tipo`, `contacto_*`, y opcionales `version`, `inicio`, `fin`. Si el archivo trae versión y fecha de inicio válidas, la zona se suma a esa versión.
-- **Usuarios del equipo:** habilita tutores y coordinadores con su correo y los asigna a zonas por versión. También hay carga masiva.
+- **Usuarios del equipo:** habilita tutores y coordinadores con su correo y los asigna a zonas por versión. También hay carga masiva. Es el único lugar donde se puede cambiar la asignación de un tutor en una zona que ya inició (el coordinador no puede).
 
 ### Programa
 - **Inscritos por versión:** todas las zonas.
