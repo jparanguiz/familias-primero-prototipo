@@ -165,7 +165,7 @@ Resumen por zona, con dos vistas que se cambian arriba:
   - Debajo, un **Día a día** desplegable por zona y un total de todas las zonas.
 
 Cómo se calcula:
-- Un **día** cuenta si tiene al menos un registro confirmado en la zona.
+- Un **día** cuenta si tiene al menos un registro confirmado en la zona y cae dentro de las fechas del programa de esa zona en la versión. Los registros fuera de esas fechas no se muestran en Seguimiento.
 - **% del día** = presentes ÷ niños evaluados ese día.
 - **% de la zona** = presentes ÷ evaluados, sumando todos sus días.
 - **Total de niños** = inscritos en la zona. En el total de todas las zonas, un niño inscrito en dos zonas se cuenta una vez, según su RUN.

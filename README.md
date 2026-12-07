@@ -112,6 +112,7 @@ la versión con sus fechas; luego se **convoca a los niños**.
 - Tutor ve sus zonas, coordinador las zonas a su cargo y admin todas. Dos vistas:
   **Visual** (aro de % acumulado, barras por día y por zona) y **Detalle** (tabla por
   zona con total de niños, días y % + total general y desglose día a día).
+- Solo cuentan los días dentro de las fechas del programa de cada zona en la versión.
 - % del día = presentes / evaluados; % de zona = acumulado. Colores: verde ≥ 80, ámbar
   60–79, rojo < 60 (`ATTENDANCE_GOOD/WARN` en `src/domain/attendanceStats.ts`).
 
