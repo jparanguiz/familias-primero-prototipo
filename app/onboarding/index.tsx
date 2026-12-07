@@ -68,7 +68,8 @@ export default function OnboardingContexto() {
   // El tutor solo inscribe en las zonas que tiene asignadas.
   const tutorZones =
     byTutor && vId && byUserId ? visibleZonesInVersion(byUserId, session?.role ?? 'tutor', vId) : [];
-  const zonesForVersion = vId ? (byTutor && tutorZones.length > 0 ? tutorZones : zonesInVersion(vId)) : [];
+  // Con una inscripción iniciada por el equipo, solo sus zonas asignadas (sin alternativa).
+  const zonesForVersion = vId ? (byTutor && byUserId ? tutorZones : zonesInVersion(vId)) : [];
 
   // Una sola zona posible: queda elegida por defecto.
   useEffect(() => {
@@ -89,8 +90,8 @@ export default function OnboardingContexto() {
     <Screen footer={<Button label="Continuar" onPress={handleContinue} disabled={!canContinue} />}>
       <ScreenHeader showBack backLabel="Atrás" title="Inscribir un niño" subtitle={zoneLater ? "Elige la versión" : "Elige la zona"} step="Onboarding" />
 
-      {fromQr ? <Banner tone="info" text="Datos precargados desde el QR del tutor del programa." /> : null}
-      {channel === 'tutor' && !fromQr ? <Banner tone="info" text="Inscripción iniciada por el tutor del programa." /> : null}
+      {fromQr ? <Banner tone="info" text="Datos precargados desde el QR del equipo del programa." /> : null}
+      {channel === 'tutor' && !fromQr ? <Banner tone="info" text="Inscripción iniciada por el equipo del programa." /> : null}
 
       <Select
         label="Versión del programa"

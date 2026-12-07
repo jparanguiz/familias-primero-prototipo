@@ -18,8 +18,8 @@ export default function Firmado1d() {
   const { studentId, fullName, run, reset: resetConsent } = useConsentFlow();
   const { versionId, zoneId, reset: resetOnboarding } = useOnboarding();
   const { session } = useSession();
-  // Si lo inscribió un tutor con sesión, termina en el menú del tutor (no en el del apoderado).
-  const byTutor = session?.role === 'tutor';
+  // Si lo inscribió un tutor o coordinador con sesión, termina en su menú ('/' redirige según el rol) (no en el del apoderado).
+  const byTutor = session?.role === 'tutor' || session?.role === 'coordinador';
   const { getStudent, getActiveConsent, getZone, getVersion } = useAppStore();
 
   const student = studentId ? getStudent(studentId) : undefined;
@@ -38,7 +38,7 @@ export default function Firmado1d() {
   const volver = () => {
     resetConsent();
     resetOnboarding();
-    router.replace(byTutor ? '/tutor' : '/apoderado');
+    router.replace(byTutor ? '/' : '/apoderado');
   };
 
   return (
