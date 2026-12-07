@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Screen, FakeStatusBar } from '@/components/Screen';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
+import { useSession } from '@/store/SessionStore';
 import { useAppStore } from '@/store/AppStore';
 import { useConsentFlow } from '@/store/ConsentFlow';
 import { useOnboarding } from '@/store/OnboardingFlow';
@@ -16,6 +17,9 @@ export default function Firmado1d() {
   const router = useRouter();
   const { studentId, fullName, run, reset: resetConsent } = useConsentFlow();
   const { versionId, zoneId, reset: resetOnboarding } = useOnboarding();
+  const { session } = useSession();
+  // Si lo inscribió un tutor con sesión, termina en el menú del tutor (no en el del apoderado).
+  const byTutor = session?.role === 'tutor';
   const { getStudent, getActiveConsent, getZone, getVersion } = useAppStore();
 
   const student = studentId ? getStudent(studentId) : undefined;
@@ -34,15 +38,21 @@ export default function Firmado1d() {
   const volver = () => {
     resetConsent();
     resetOnboarding();
-    router.replace('/apoderado');
+    router.replace(byTutor ? '/tutor' : '/apoderado');
   };
 
   return (
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
-          <Button label="Inscribir otro niño" onPress={inscribirOtro} />
-          <Button label="Volver al inicio" variant="secondary" onPress={volver} />
+          {byTutor ? (
+            <Button label="Volver al menú principal" onPress={volver} />
+          ) : (
+            <>
+              <Button label="Inscribir otro niño" onPress={inscribirOtro} />
+              <Button label="Volver al inicio" variant="secondary" onPress={volver} />
+            </>
+          )}
         </View>
       }
     >
