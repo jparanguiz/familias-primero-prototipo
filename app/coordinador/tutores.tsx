@@ -188,7 +188,8 @@ function ZoneCard({
               <View key={t.id} style={styles.row}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.tName}>{t.name || t.email}</Text>
-                  <Text style={styles.meta}>{t.email}{t.status === 'invitado' ? ' · invitado' : ''}</Text>
+                  {/* Con el registro completo se muestra nombre y apellido; antes, el correo invitado. */}
+                  {t.status === 'invitado' || !t.name ? <Text style={styles.meta}>Invitación pendiente</Text> : null}
                 </View>
                 {locked ? (
                   <Text style={styles.lock}>🔒</Text>
@@ -214,7 +215,7 @@ function ZoneCard({
                 }}
                 options={[
                   { value: NEW, label: '+ Crear tutor nuevo', sublabel: 'Abre el formulario con esta zona' },
-                  ...candidates.map((t) => ({ value: t.id, label: t.name || t.email, sublabel: t.name ? t.email : undefined })),
+                  ...candidates.map((t) => ({ value: t.id, label: t.name || t.email, sublabel: t.name ? undefined : 'Invitación pendiente' })),
                 ]}
               />
             </View>
