@@ -10,7 +10,7 @@ import { DayBars, Donut, HBarRow, PctBadge } from '@/components/charts';
 import { useAppStore } from '@/store/AppStore';
 import { useSession } from '@/store/SessionStore';
 import { useVisibleZoneIds } from '@/store/useScope';
-import { aggregateDays, buildZoneStat, computeTotals, DayStat, ZoneStat } from '@/domain/attendanceStats';
+import { aggregateDays, buildZoneStat, dayKeyOf, computeTotals, DayStat, ZoneStat } from '@/domain/attendanceStats';
 import { formatDate } from '@/domain/format';
 import { versionLabel } from '@/domain/retention';
 import { colors, fonts, fontSize, radius, spacing } from '@/theme';
@@ -21,7 +21,7 @@ const ALL = '__all__';
 const shortDate = (iso: string) => formatDate(iso).replace(/ \d{4}$/, '');
 
 export default function Seguimiento() {
-  const { listStudents, listAttendance, getZone } = useAppStore();
+  const { listStudents, listAttendance, getZone, getZoneAssignment } = useAppStore();
   const { session } = useSession();
   const { active } = useActiveVersion();
   const scope = useVisibleZoneIds(active?.id ?? null);
@@ -33,10 +33,18 @@ export default function Seguimiento() {
     if (!active) return [];
     return scope.map((zoneId) => {
       const list = listStudents({ versionId: active.id, zoneIds: [zoneId] });
-      const records = listAttendance({ versionId: active.id, zoneIds: [zoneId] });
+      // Solo cuentan los días dentro de las semanas del programa de la zona en esta versión.
+      const win = getZoneAssignment(active.id, zoneId);
+      const from = win?.startDate.slice(0, 10);
+      const to = win?.endDate.slice(0, 10);
+      const records = listAttendance({ versionId: active.id, zoneIds: [zoneId] }).filter((r) => {
+        if (!from || !to) return true;
+        const day = dayKeyOf(r.date);
+        return day >= from && day <= to;
+      });
       return buildZoneStat(zoneId, list.length, records, list.map((v) => v.student.run));
     });
-  }, [active, scope.join(','), listStudents, listAttendance]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, scope.join(','), listStudents, listAttendance, getZoneAssignment]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const totals = useMemo(() => computeTotals(zones), [zones]);
   const zoneName = (id: string) => getZone(id)?.name ?? id;
