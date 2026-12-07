@@ -6,6 +6,7 @@ import { Screen, ScreenHeader } from '@/components/Screen';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Banner } from '@/components/Banner';
+import { PrivacyPolicyButton } from '@/components/PrivacyPolicy';
 import { Select } from '@/components/Select';
 import { PROXIMITY_LABEL, REGIONS, getRegion, suggestZones } from '@/domain/geo';
 import { colors, fonts, fontSize, radius, spacing } from '@/theme';
@@ -70,6 +71,9 @@ export default function OnboardingNino() {
 
       {version ? <Banner tone="neutral" text={zoneFixed && zone ? `${versionLabel(version)} · ${zone.name}` : versionLabel(version)} /> : null}
 
+      <View style={{ marginBottom: spacing.md }}>
+        <PrivacyPolicyButton />
+      </View>
       <Field
         label="Nombre completo del niño/a"
         value={name}
