@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Screen, ScreenHeader } from '@/components/Screen';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
@@ -53,6 +53,17 @@ export default function CoordinadorTutores() {
     return null;
   };
 
+  const openCreate = (zoneId: string | null) => {
+    setMsg(null);
+    setEmail('');
+    setZoneForNew(zoneId);
+    setShowCreate(true);
+  };
+  const closeCreate = () => {
+    setShowCreate(false);
+    setMsg((m) => (m?.tone === 'error' ? null : m));
+  };
+
   const handleCreate = () => {
     if (!zoneForNew) return setMsg({ tone: 'error', text: 'Elige una de tus zonas que aún no haya iniciado.' });
     const err = createAndAssign(zoneForNew, email);
@@ -75,31 +86,12 @@ export default function CoordinadorTutores() {
       {myZones.length > 0 ? (
         <>
           <View style={{ marginTop: spacing.lg }}>
-            <Button
-              label={showCreate ? 'Cerrar' : 'Crear tutor'}
-              variant={showCreate ? 'secondary' : 'primary'}
-              onPress={() => { setShowCreate((v) => !v); setMsg(null); }}
-              disabled={openZones.length === 0}
-            />
+            <Button label="Crear tutor" onPress={() => openCreate(null)} disabled={openZones.length === 0} />
           </View>
           {openZones.length === 0 ? (
             <Banner tone="neutral" text="No hay zonas a tu cargo donde la versión aún no haya iniciado." />
           ) : null}
           {msg && !showCreate ? <Banner tone={msg.tone} text={msg.text} /> : null}
-          {showCreate && openZones.length > 0 ? (
-            <View style={styles.newBox}>
-              {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
-              <Field label="Correo del tutor" value={email} onChangeText={setEmail} placeholder="tutor@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
-              <Select
-                label="Zona"
-                placeholder="Elige una zona"
-                value={zoneForNew}
-                onChange={setZoneForNew}
-                options={openZones.map((z) => ({ value: z, label: getZone(z)?.name ?? z }))}
-              />
-              <Button label="Habilitar y asignar tutor" onPress={handleCreate} disabled={!isValidEmail(email) || !zoneForNew} />
-            </View>
-          ) : null}
 
           <Text style={styles.sectionLabel}>Zonas y tutores</Text>
         </>
@@ -119,10 +111,32 @@ export default function CoordinadorTutores() {
             defaultOpen={myZones.length === 1}
             onAssign={(id) => active && assignStaff(active.id, id, zoneId)}
             onRemove={(id) => active && unassignStaff(active.id, id, zoneId)}
-            onCreate={(mail) => createAndAssign(zoneId, mail)}
+            onRequestCreate={() => openCreate(zoneId)}
           />
         );
       })}
+      <Modal visible={showCreate} animationType="slide" onRequestClose={closeCreate}>
+        <View style={styles.modal}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Crear tutor</Text>
+            <Pressable onPress={closeCreate} hitSlop={10} accessibilityRole="button">
+              <Text style={styles.modalClose}>Cerrar</Text>
+            </Pressable>
+          </View>
+          <View style={styles.modalBody}>
+            {msg && msg.tone === 'error' ? <Banner tone="error" text={msg.text} /> : null}
+            <Field label="Correo del tutor" value={email} onChangeText={setEmail} placeholder="tutor@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
+            <Select
+              label="Zona"
+              placeholder="Elige una zona"
+              value={zoneForNew}
+              onChange={setZoneForNew}
+              options={openZones.map((z) => ({ value: z, label: getZone(z)?.name ?? z }))}
+            />
+            <Button label="Habilitar y asignar tutor" onPress={handleCreate} disabled={!isValidEmail(email) || !zoneForNew} />
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -139,7 +153,7 @@ function ZoneCard({
   defaultOpen,
   onAssign,
   onRemove,
-  onCreate,
+  onRequestCreate,
 }: {
   name: string;
   startText: string;
@@ -149,21 +163,9 @@ function ZoneCard({
   defaultOpen: boolean;
   onAssign: (userId: string) => void;
   onRemove: (userId: string) => void;
-  onCreate: (email: string) => string | null;
+  onRequestCreate: () => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const [creating, setCreating] = useState(false);
-  const [mail, setMail] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = () => {
-    const err = onCreate(mail);
-    if (err) return setError(err);
-    setMail('');
-    setError(null);
-    setCreating(false);
-  };
-
   return (
     <View style={styles.card}>
       <Pressable onPress={() => setOpen((o) => !o)} style={styles.head} accessibilityRole="button" accessibilityState={{ expanded: open }}>
@@ -207,24 +209,14 @@ function ZoneCard({
                 placeholder="Elige un tutor o crea uno nuevo"
                 value={null}
                 onChange={(id) => {
-                  if (id === NEW) setCreating(true);
+                  if (id === NEW) onRequestCreate();
                   else onAssign(id);
                 }}
                 options={[
-                  { value: NEW, label: '+ Crear tutor nuevo', sublabel: 'Se asigna a esta zona automáticamente' },
+                  { value: NEW, label: '+ Crear tutor nuevo', sublabel: 'Abre el formulario con esta zona' },
                   ...candidates.map((t) => ({ value: t.id, label: t.name || t.email, sublabel: t.name ? t.email : undefined })),
                 ]}
               />
-              {creating ? (
-                <View style={styles.newBox}>
-                  <Field label="Correo del nuevo tutor" value={mail} onChangeText={setMail} placeholder="tutor@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
-                  {error ? <Banner tone="error" text={error} /> : null}
-                  <Button label={`Crear y asignar a ${name}`} onPress={submit} disabled={!isValidEmail(mail)} />
-                  <Pressable onPress={() => { setCreating(false); setError(null); setMail(''); }}>
-                    <Text style={styles.cancel}>Cancelar</Text>
-                  </Pressable>
-                </View>
-              ) : null}
             </View>
           )}
         </View>
@@ -237,6 +229,11 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: colors.borderSoft, borderRadius: radius.md, padding: spacing.lg, marginTop: spacing.md },
   head: { flexDirection: 'row', alignItems: 'center' },
   chev: { fontSize: 16, color: colors.textSecondary, marginLeft: spacing.sm },
+  modal: { flex: 1, backgroundColor: colors.background },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: spacing.md, backgroundColor: colors.primaryBg },
+  modalTitle: { fontFamily: fonts.semibold, fontSize: fontSize.subtitle, color: colors.textPrimary },
+  modalClose: { fontFamily: fonts.medium, fontSize: fontSize.body, color: colors.primaryDark },
+  modalBody: { padding: spacing.xl },
   newBox: { marginTop: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md },
   cancel: { fontFamily: fonts.medium, fontSize: fontSize.caption, color: colors.textSecondary, textAlign: 'center', paddingTop: spacing.sm },
   zoneName: { fontFamily: fonts.medium, fontSize: fontSize.body, color: colors.textPrimary },
