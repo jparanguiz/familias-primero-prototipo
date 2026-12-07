@@ -18,6 +18,8 @@ export default function Firma1c() {
     run,
     fullName,
     relationship,
+    phone,
+    email,
     signaturePng,
     declarationAccepted,
     setSignature,
@@ -46,7 +48,7 @@ export default function Firma1c() {
     setSubmitting(true);
     signConsent({
       studentId,
-      guardian: { run, fullName, relationship, verified: true },
+      guardian: { run, fullName, relationship, phone, email, verified: true },
       signaturePng,
     });
     router.replace('/onboarding/1d');

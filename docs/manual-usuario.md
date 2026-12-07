@@ -85,7 +85,7 @@ No necesitas cuenta.
 5. La app **sugiere colegios o zonas cercanos**, ordenados así: tu comuna, tu región, regiones vecinas y el resto. Elige donde participará el niño. Con "Ver todas" ves la lista completa.
 6. Sube la **foto del niño/a**. Se usa para reconocerlo en la foto del grupo. Puedes tomarla o subirla desde la galería.
 7. Lee el **consentimiento informado**. También puedes abrir la **política de privacidad** con su botón. Indica la finalidad (registrar asistencia con foto del curso), el plazo de conservación y que puedes retirar tu autorización cuando quieras.
-8. Ingresa los **datos del tutor legal** (RUN y nombre completo).
+8. Ingresa los **datos del tutor legal** (RUN, nombre completo y **teléfono de contacto**; el correo es opcional). El equipo del programa usa el teléfono para contactarte.
 9. **Firma** con el dedo o el mouse y toca **Firmar y enviar**.
 10. Al terminar puedes **Inscribir otro niño** o **Volver al inicio**.
 
@@ -112,6 +112,7 @@ La foto se conserva hasta un mes después de la fecha de término de la zona en 
 ### Otras opciones
 - **Seguimiento de asistencia:** resumen visual y % por zona. Ver [sección 9](#9-seguimiento-y-monitoreo-de-asistencia).
 - **Monitoreo de asistencia:** detalle por niño y exportación a CSV.
+- **Ficha del niño y contacto del apoderado:** en Monitoreo de asistencia (matriz por niño) e Inscritos, toca el **nombre del niño** para abrir su ficha: sus datos y los del apoderado, con su teléfono. Al tocar el teléfono (o el botón **Llamar**) se inicia la llamada; también hay enlace al correo si lo dejó. Solo puedes ver fichas de niños de tus zonas, y solo si tienen consentimiento vigente.
 - **Inscritos de mis zonas:** lista de niños inscritos. Desde ahí se puede **revocar el consentimiento** de un niño: sale de la inscripción y se borra su foto.
 
 ## 6. Coordinador

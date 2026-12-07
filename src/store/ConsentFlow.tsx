@@ -6,6 +6,8 @@ interface ConsentFlowState {
   run: string;
   fullName: string;
   relationship: Relationship;
+  phone: string;
+  email: string;
   signaturePng: string;
   declarationAccepted: boolean;
 }
@@ -16,6 +18,8 @@ interface ConsentFlowValue extends ConsentFlowState {
     run: string;
     fullName: string;
     relationship: Relationship;
+    phone: string;
+    email: string;
   }) => void;
   setSignature: (png: string) => void;
   setDeclaration: (accepted: boolean) => void;
@@ -27,6 +31,8 @@ const defaultState: ConsentFlowState = {
   run: '',
   fullName: '',
   relationship: 'Madre',
+  phone: '',
+  email: '',
   signaturePng: '',
   declarationAccepted: false,
 };
@@ -40,8 +46,8 @@ export function ConsentFlowProvider({ children }: { children: React.ReactNode })
     () => ({
       ...state,
       setStudentId: (id) => setState((p) => ({ ...p, studentId: id })),
-      setGuardian: ({ run, fullName, relationship }) =>
-        setState((p) => ({ ...p, run, fullName, relationship })),
+      setGuardian: ({ run, fullName, relationship, phone, email }) =>
+        setState((p) => ({ ...p, run, fullName, relationship, phone, email })),
       setSignature: (png) => setState((p) => ({ ...p, signaturePng: png })),
       setDeclaration: (accepted) =>
         setState((p) => ({ ...p, declarationAccepted: accepted })),
