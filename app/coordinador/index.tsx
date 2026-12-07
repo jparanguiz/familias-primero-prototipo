@@ -62,6 +62,9 @@ export default function CoordinadorHome() {
           router.push({ pathname: '/onboarding', params: { channel: 'tutor', by: session?.userId ?? '' } })
         }
       />
+
+      <Text style={styles.sectionLabel}>Equipo</Text>
+      <Tile title="Tutores de mis zonas" description="Crear y asignar tutores" disabled={myZones.length === 0} onPress={() => router.push('/coordinador/tutores')} />
     </Screen>
   );
 }

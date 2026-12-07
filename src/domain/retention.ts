@@ -95,3 +95,9 @@ export function enrollableVersions(
     })
     .map((i) => i.v);
 }
+
+/** ¿La versión ya inició en esta zona? (hoy es igual o posterior a la fecha de inicio). */
+export function isZoneStarted(assignment: ZoneAssignment | undefined, now: Date = new Date()): boolean {
+  if (!assignment) return false;
+  return assignment.startDate.slice(0, 10) <= now.toISOString().slice(0, 10);
+}
