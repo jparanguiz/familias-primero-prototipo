@@ -68,7 +68,7 @@ export default function CoordinadorTutores() {
     if (!zoneForNew) return setMsg({ tone: 'error', text: 'Elige una de tus zonas que aún no haya iniciado.' });
     const err = createAndAssign(zoneForNew, email);
     if (err) return setMsg({ tone: 'error', text: err });
-    setMsg({ tone: 'success', text: `Tutor habilitado y asignado a ${getZone(zoneForNew)?.name}. Crea su cuenta en su primer ingreso.` });
+    setMsg({ tone: 'success', text: `Invitación enviada a ${email.trim()} y tutor asignado a ${getZone(zoneForNew)?.name}. Completa su registro en su primer ingreso.` });
     setEmail('');
     setShowCreate(false);
   };
@@ -133,7 +133,7 @@ export default function CoordinadorTutores() {
               onChange={setZoneForNew}
               options={openZones.map((z) => ({ value: z, label: getZone(z)?.name ?? z }))}
             />
-            <Button label="Habilitar y asignar tutor" onPress={handleCreate} disabled={!isValidEmail(email) || !zoneForNew} />
+            <Button label="Enviar invitación" onPress={handleCreate} disabled={!isValidEmail(email) || !zoneForNew} />
           </View>
         </View>
       </Modal>
