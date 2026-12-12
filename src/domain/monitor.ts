@@ -3,6 +3,7 @@ import {
   Student,
 } from './types';
 import { formatDate } from './format';
+import { localDayKey } from './tramos';
 
 export type DayCellStatus = 'presente' | 'ausente' | 'no-enrolado' | 'sin-registro';
 
@@ -25,7 +26,7 @@ export interface MonitorMatrix {
 
 /** Normaliza una fecha ISO a su día (YYYY-MM-DD) para agrupar sesiones. */
 function dayKey(iso: string): string {
-  return new Date(iso).toISOString().slice(0, 10);
+  return localDayKey(iso);
 }
 
 /**

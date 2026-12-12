@@ -4,12 +4,14 @@ import {
   Consent,
   Organization,
   ProgramVersion,
+  ProgramSession,
   StaffAssignment,
   Student,
+  Tramo,
   User,
   Zone,
-  ZoneAssignment,
 } from './types';
+import { DEFAULT_BASE_END, DEFAULT_BASE_START, DEFAULT_CLOSE_BUSINESS_DAYS, generateSessions } from './tramos';
 import { hashPassword } from './auth';
 
 /** Clave de demo para los usuarios de ejemplo ya activos. */
@@ -25,12 +27,14 @@ export const SEED_ORGS: Organization[] = [
     name: 'Fundación Familias Primero',
     type: 'fundacion',
     license: { status: 'activa', startDate: '2025-01-01' },
+    attendanceCloseBusinessDays: 1,
   },
   {
     id: ORG_MUNI,
     name: 'Municipalidad de La Pintana',
     type: 'municipalidad',
     license: { status: 'activa', startDate: '2026-06-01', endDate: '2027-12-31' },
+    attendanceCloseBusinessDays: 1,
   },
 ];
 
@@ -77,21 +81,36 @@ export const SEED_VERSION_MUNI: ProgramVersion = { id: 'v-muni-invierno-2027', o
 
 export const SEED_VERSIONS: ProgramVersion[] = [SEED_VERSION, SEED_VERSION_MUNI];
 
-// --- Zonas que participan en cada versión ---
-export const SEED_ZONE_ASSIGNMENTS: ZoneAssignment[] = [
-  { id: 'za1', versionId: SEED_VERSION.id, zoneId: 'z1', startDate: '2027-01-11', endDate: '2027-01-22' },
-  { id: 'za2', versionId: SEED_VERSION.id, zoneId: 'z2', startDate: '2027-01-18', endDate: '2027-01-29' },
-  { id: 'za3', versionId: SEED_VERSION_MUNI.id, zoneId: 'z4', startDate: '2027-07-05', endDate: '2027-07-16' },
+// --- Tramos: períodos en que cada zona participa en una versión ---
+// (los ids za1..za3 vienen del modelo anterior, de un solo rango por zona)
+const tramo = (id: string, versionId: string, zoneId: string, startDate: string, endDate: string): Tramo => ({
+  id, versionId, zoneId, startDate, endDate, baseStart: DEFAULT_BASE_START, baseEnd: DEFAULT_BASE_END,
+});
+export const SEED_TRAMOS: Tramo[] = [
+  tramo('za1', SEED_VERSION.id, 'z1', '2027-01-11', '2027-01-22'),
+  tramo('za2', SEED_VERSION.id, 'z2', '2027-01-18', '2027-01-29'),
+  // Segundo tramo de la misma zona y versión (demo de zonas con el programa en dos fechas).
+  tramo('za2b', SEED_VERSION.id, 'z2', '2027-02-08', '2027-02-19'),
+  tramo('za3', SEED_VERSION_MUNI.id, 'z4', '2027-07-05', '2027-07-16'),
 ];
 
-// --- Asignación de staff a zonas por versión ---
+/** Sesiones de los tramos de ejemplo (una por día hábil). */
+export const SEED_SESSIONS: ProgramSession[] = SEED_TRAMOS.flatMap((t) =>
+  generateSessions(t, DEFAULT_CLOSE_BUSINESS_DAYS)
+);
+
+// --- Asignación de staff a tramos ---
+const sa = (id: string, userId: string, tramoId: string): StaffAssignment => {
+  const t = SEED_TRAMOS.find((x) => x.id === tramoId)!;
+  return { id, userId, tramoId, versionId: t.versionId, zoneId: t.zoneId };
+};
 export const SEED_STAFF_ASSIGNMENTS: StaffAssignment[] = [
-  { id: 'sa1', versionId: SEED_VERSION.id, userId: 'u-coord', zoneId: 'z1' },
-  { id: 'sa2', versionId: SEED_VERSION.id, userId: 'u-coord', zoneId: 'z2' },
-  { id: 'sa3', versionId: SEED_VERSION.id, userId: 'u-tutor1', zoneId: 'z1' },
-  { id: 'sa4', versionId: SEED_VERSION.id, userId: 'u-tutor2', zoneId: 'z1' },
-  { id: 'sa5', versionId: SEED_VERSION.id, userId: 'u-tutor2', zoneId: 'z2' },
-  { id: 'sa6', versionId: SEED_VERSION_MUNI.id, userId: 'u-tutor-muni', zoneId: 'z4' },
+  sa('sa1', 'u-coord', 'za1'),
+  sa('sa2', 'u-coord', 'za2'),
+  sa('sa3', 'u-tutor1', 'za1'),
+  sa('sa4', 'u-tutor2', 'za1'),
+  sa('sa5', 'u-tutor2', 'za2'),
+  sa('sa6', 'u-tutor-muni', 'za3'),
 ];
 
 const NAMES = [
@@ -183,7 +202,8 @@ function seedDay(
   absentCount: number,
   shift: number,
   confirmedBy: string,
-  retainedUntil: string
+  retainedUntil: string,
+  tramoId: string
 ): AttendanceRecord {
   const n = zoneStudents.length;
   const entries = zoneStudents.map((s, i) => ({
@@ -196,6 +216,8 @@ function seedDay(
     date: at,
     versionId: SEED_VERSION.id,
     zoneId,
+    tramoId,
+    sessionId: `ses_${tramoId}_${day}`,
     entries,
     confirmedBy,
     confirmedAt: at,
@@ -213,9 +235,9 @@ const Z2_SHIFT = [0, 4, 7];
 
 export const SEED_ATTENDANCE: AttendanceRecord[] = [
   ...Z1_DAYS.map((d, i) =>
-    seedDay('z1', STUDENTS_Z1, d, Z1_ABSENT[i], Z1_SHIFT[i], 'Pedro Tutor', '2027-02-22T00:00:00.000Z')
+    seedDay('z1', STUDENTS_Z1, d, Z1_ABSENT[i], Z1_SHIFT[i], 'Pedro Tutor', '2027-02-22T00:00:00.000Z', 'za1')
   ),
   ...Z2_DAYS.map((d, i) =>
-    seedDay('z2', STUDENTS_Z2, d, Z2_ABSENT[i], Z2_SHIFT[i], 'Lucía Tutora', '2027-02-28T00:00:00.000Z')
+    seedDay('z2', STUDENTS_Z2, d, Z2_ABSENT[i], Z2_SHIFT[i], 'Lucía Tutora', '2027-02-28T00:00:00.000Z', 'za2')
   ),
 ];

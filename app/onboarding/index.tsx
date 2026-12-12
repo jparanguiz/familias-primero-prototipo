@@ -16,7 +16,7 @@ import { useSession } from '@/store/SessionStore';
 export default function OnboardingContexto() {
   const router = useRouter();
   const params = useLocalSearchParams<{ qr?: string; channel?: string; by?: string }>();
-  const { getVersion, getZone, zonesInVersion, versionsInOrg, getVersion: getV, zoneAssignments, visibleZonesInVersion } = useAppStore();
+  const { getVersion, getZone, zonesInVersion, versionsInOrg, getVersion: getV, tramos, visibleZonesInVersion } = useAppStore();
   const { session } = useSession();
   const { versionId, zoneId, setContext } = useOnboarding();
   const sessionOrgId = useActiveOrgId();
@@ -30,7 +30,7 @@ export default function OnboardingContexto() {
   const [locked, setLocked] = useState(false);
 
   // Solo versiones en curso o por venir; la primera es la versión por defecto.
-  const versions = orgId ? enrollableVersions(versionsInOrg(orgId), zoneAssignments) : [];
+  const versions = orgId ? enrollableVersions(versionsInOrg(orgId), tramos) : [];
   const defaultVersionId = versions[0]?.id ?? null;
   const byTutor = channel === 'tutor';
 

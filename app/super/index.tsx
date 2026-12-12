@@ -55,6 +55,7 @@ export default function SuperHome() {
           </Card>
           <Tile title="Versiones del programa" onPress={() => router.push('/admin/versiones')} />
           <Tile title="Zonas (instituciones)" onPress={() => router.push('/admin/zonas')} />
+          <Tile title="Ajustes de asistencia" onPress={() => router.push('/admin/configuracion')} />
           <Tile title="Usuarios del equipo" onPress={() => router.push('/admin/usuarios')} />
           <Tile title="Inscritos por versión" onPress={() => router.push('/inscritos')} />
           <Tile title="Seguimiento de asistencia" onPress={() => router.push('/seguimiento')} />

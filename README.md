@@ -77,18 +77,27 @@ como si fuera su administrador.
 - **Zona**: institución (colegio, municipalidad, biblioteca…) con nombre, dirección y
   un **contacto responsable** (nombre, teléfono, correo, cargo) con **historial de
   usos**. Pertenecen a un catálogo que mantiene el administrador.
-- **Zona en una versión** (`ZoneAssignment`): una zona participa en una versión con
-  **fechas propias de inicio y fin** (se sugiere fin = inicio + 10 días hábiles,
-  editable). La misma zona puede tener fechas distintas en versiones distintas.
-- **Asignación de staff** (`StaffAssignment`): tutores y coordinadores se asignan a
-  zonas **por versión** (un tutor puede atender una zona en Verano y otra en Invierno).
+- **Tramo** (`Tramo`): período en que una zona participa en una versión, con **fecha de
+  inicio y de fin** (se sugiere fin = inicio + 10 días hábiles, editable) y un horario
+  base. Una zona puede tener **varios tramos** en la misma versión (el programa en dos
+  fechas); no pueden cruzarse. Solo se editan o eliminan mientras no han iniciado.
+- **Sesión** (`ProgramSession`): un día hábil de un tramo, con su propio horario. El
+  administrador puede cambiar el horario de un día o marcarlo “sin sesión” (feriado). Cada
+  sesión guarda su **fecha de cierre**: el fin del día hábil N después de la sesión
+  (N = 1 por defecto, configurable en *Ajustes de asistencia*). Hoy solo se calcula; el
+  bloqueo irá en el spec de control de asistencia.
+- **Asignación de staff** (`StaffAssignment`): tutores y coordinadores se asignan **por
+  tramo**. El coordinador solo puede cambiarla en tramos que no han iniciado; después, solo
+  el administrador o el superusuario.
+- Seguimiento y monitoreo cuentan como días del programa los de todos los tramos de la zona.
+  La retención de la foto se calcula contra el fin del tramo del registro.
 - **Foto del niño**: se sube en el onboarding (junto con nombre, fecha de nacimiento,
   curso y RUN, todos obligatorios) y es la **foto de referencia** del reconocimiento
   facial (simulado). Cada niño registra además su **canal de ingreso** (apoderado o
   tutor) y qué usuario lo inscribió.
 
 Flujo de alta: primero se **confirma la zona** (institución + contacto) y se agrega a
-la versión con sus fechas; luego se **convoca a los niños**.
+la versión con sus tramos; luego se **convoca a los niños**.
 
 ## Flujos
 

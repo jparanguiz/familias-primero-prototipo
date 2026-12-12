@@ -18,15 +18,16 @@ import {
   LicenseStatus,
   Organization,
   OrgType,
+  ProgramSession,
   ProgramVersion,
   Season,
   StaffAssignment,
   StaffRole,
   Student,
   StudentEnrollmentView,
+  Tramo,
   User,
   Zone,
-  ZoneAssignment,
   ZoneContact,
   ZoneKind,
 } from '@/domain/types';
@@ -36,26 +37,27 @@ import {
   SEED_ORGS,
   SEED_STAFF_ASSIGNMENTS,
   SEED_STUDENTS,
+  SEED_SESSIONS,
+  SEED_TRAMOS,
   SEED_USERS,
   SEED_VERSIONS,
   SEED_ZONES,
-  SEED_ZONE_ASSIGNMENTS,
 } from '@/domain/seed';
+import { LoadedState, PersistedState, SCHEMA_VERSION, migrateState } from '@/domain/migration';
+import {
+  DEFAULT_CLOSE_BUSINESS_DAYS,
+  closesAtFor,
+  generateSessions,
+  isDateKey,
+  isTimeText,
+  isTramoStarted,
+  localDayKey,
+  overlappingTramo,
+  tramoOfDate,
+} from '@/domain/tramos';
 import { isPhotoRetained, photoRetentionDeadline } from '@/domain/retention';
 
 const STORAGE_KEY = 'familias-primero/state/v4';
-
-interface PersistedState {
-  orgs: Organization[];
-  users: User[];
-  zones: Zone[];
-  versions: ProgramVersion[];
-  zoneAssignments: ZoneAssignment[];
-  staffAssignments: StaffAssignment[];
-  students: Student[];
-  consents: Consent[];
-  attendance: AttendanceRecord[];
-}
 
 interface AppStoreValue {
   ready: boolean;
@@ -63,7 +65,8 @@ interface AppStoreValue {
   users: User[];
   zones: Zone[];
   versions: ProgramVersion[];
-  zoneAssignments: ZoneAssignment[];
+  tramos: Tramo[];
+  sessions: ProgramSession[];
   staffAssignments: StaffAssignment[];
   students: Student[];
   consents: Consent[];
@@ -77,7 +80,10 @@ interface AppStoreValue {
   getStudent: (id: string) => Student | undefined;
   getStudentByQr: (qrToken: string) => Student | undefined;
   getActiveConsent: (studentId: string) => Consent | undefined;
-  getZoneAssignment: (versionId: string, zoneId: string) => ZoneAssignment | undefined;
+  getTramo: (id: string) => Tramo | undefined;
+  /** Tramos de una zona en una versión, ordenados por inicio. */
+  tramosOf: (versionId: string, zoneId: string) => Tramo[];
+  sessionsOfTramo: (tramoId: string) => ProgramSession[];
 
   /** Versiones de una organización. */
   versionsInOrg: (orgId: string) => ProgramVersion[];
@@ -125,10 +131,29 @@ interface AppStoreValue {
     orgId: string,
     data: { name: string; address: string; kind: ZoneKind; contact: ZoneContact; regionId?: string; comuna?: string }
   ) => Zone;
-  attachZoneToVersion: (versionId: string, zoneId: string, startDate: string, endDate: string) => ZoneAssignment;
+  /** Agrega un tramo (nunca sobrescribe). Rechaza fechas cruzadas indicando con qué tramo choca. */
+  addTramo: (
+    versionId: string,
+    zoneId: string,
+    data: { startDate: string; endDate: string; baseStart: string; baseEnd: string }
+  ) => Tramo | { error: string; conflictWith?: Tramo };
+  /** Edita un tramo que aún no inició (regenera sus sesiones conservando las ya editadas). */
+  updateTramo: (
+    id: string,
+    data: { startDate: string; endDate: string; baseStart: string; baseEnd: string }
+  ) => { ok: true } | { error: string; conflictWith?: Tramo };
+  /** Elimina un tramo que aún no inició, con sus sesiones y asignaciones de equipo. */
+  deleteTramo: (id: string) => { ok: true } | { error: string };
+  /** Quita la zona de la versión: elimina todos sus tramos. */
   detachZoneFromVersion: (versionId: string, zoneId: string) => void;
-  assignStaff: (versionId: string, userId: string, zoneId: string) => void;
-  unassignStaff: (versionId: string, userId: string, zoneId: string) => void;
+  setSessionTime: (sessionId: string, startTime: string, endTime: string) => { ok: true } | { error: string };
+  setSessionCancelled: (sessionId: string, cancelled: boolean) => void;
+  /** Plazo de cierre de asistencia de la organización (días hábiles). Recalcula las sesiones abiertas. */
+  setCloseBusinessDays: (orgId: string, days: number) => void;
+  assignStaff: (tramoId: string, userId: string) => void;
+  unassignStaff: (tramoId: string, userId: string) => void;
+  /** Copia al tramo los tutores y coordinadores del tramo anterior de la misma zona. Devuelve cuántos agregó. */
+  copyStaffFromPreviousTramo: (tramoId: string) => number;
   logZoneContact: (zoneId: string, reason: string, byUserId?: string) => void;
 
   // Onboarding
@@ -219,13 +244,29 @@ function dedupeVersions(st: PersistedState): PersistedState {
       return true;
     });
   };
+  // Tramos repetidos (misma zona y fechas) tras unir versiones: se conserva el primero y se reasigna lo que lo usaba.
+  const tramoRemap = new Map<string, string>();
+  const seenTramo = new Map<string, string>();
+  const tramos: Tramo[] = [];
+  st.tramos.map(re).forEach((t) => {
+    const key = `${t.versionId}|${t.zoneId}|${t.startDate}|${t.endDate}`;
+    const first = seenTramo.get(key);
+    if (first) tramoRemap.set(t.id, first);
+    else {
+      seenTramo.set(key, t.id);
+      tramos.push(t);
+    }
+  });
+  const reTramo = <T extends { tramoId?: string }>(x: T): T =>
+    x.tramoId && tramoRemap.has(x.tramoId) ? { ...x, tramoId: tramoRemap.get(x.tramoId) } : x;
   return {
     ...st,
     versions: st.versions.filter((v) => !remap.has(v.id)),
-    zoneAssignments: uniq(st.zoneAssignments.map(re), (a) => `${a.versionId}|${a.zoneId}`),
-    staffAssignments: uniq(st.staffAssignments.map(re), (a) => `${a.versionId}|${a.userId}|${a.zoneId}`),
+    tramos,
+    sessions: uniq(st.sessions.map(re).map(reTramo), (x) => x.id),
+    staffAssignments: uniq(st.staffAssignments.map(re).map(reTramo), (a) => `${a.tramoId}|${a.userId}`),
     students: st.students.map(re),
-    attendance: st.attendance.map(re),
+    attendance: st.attendance.map(re).map(reTramo),
   };
 }
 
@@ -234,7 +275,9 @@ const initialState: PersistedState = {
   users: SEED_USERS,
   zones: SEED_ZONES,
   versions: SEED_VERSIONS,
-  zoneAssignments: SEED_ZONE_ASSIGNMENTS,
+  schemaVersion: SCHEMA_VERSION,
+  tramos: SEED_TRAMOS,
+  sessions: SEED_SESSIONS,
   staffAssignments: SEED_STAFF_ASSIGNMENTS,
   students: SEED_STUDENTS,
   consents: SEED_CONSENTS,
@@ -251,19 +294,21 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (mounted && raw) {
-          const parsed = JSON.parse(raw) as PersistedState;
-          setState(dedupeVersions({
+          const parsed = JSON.parse(raw) as LoadedState;
+          // Se suman los ejemplos nuevos que falten (por id) sin tocar lo ya guardado.
+          const merged: LoadedState = {
+            ...parsed,
             orgs: parsed.orgs?.length ? parsed.orgs : SEED_ORGS,
             users: parsed.users?.length ? parsed.users : SEED_USERS,
             zones: parsed.zones?.length ? withSeedLocation(parsed.zones) : SEED_ZONES,
             versions: parsed.versions?.length ? parsed.versions : SEED_VERSIONS,
-            zoneAssignments: parsed.zoneAssignments ?? SEED_ZONE_ASSIGNMENTS,
-            staffAssignments: parsed.staffAssignments ?? SEED_STAFF_ASSIGNMENTS,
-            // Se suman los ejemplos nuevos que falten (por id) sin tocar lo ya guardado.
             students: mergeSeed(parsed.students, SEED_STUDENTS),
             consents: withSeedContacts(mergeSeed(parsed.consents, SEED_CONSENTS)),
             attendance: mergeSeed(parsed.attendance, SEED_ATTENDANCE),
-          }));
+            zoneAssignments: parsed.zoneAssignments,
+            staffAssignments: parsed.staffAssignments ?? (parsed.schemaVersion ? [] : (SEED_STAFF_ASSIGNMENTS as LoadedState['staffAssignments'])),
+          };
+          if (mounted) setState(dedupeVersions(migrateState(merged, SEED_TRAMOS)));
         }
       } catch {
         // mantener inicial
@@ -312,12 +357,18 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     (studentId: string) => state.consents.find((c) => c.studentId === studentId && !c.revokedAt),
     [state.consents]
   );
-  const getZoneAssignment = useCallback(
+  const getTramo = useCallback((id: string) => state.tramos.find((t) => t.id === id), [state.tramos]);
+  const tramosOf = useCallback(
     (versionId: string, zoneId: string) =>
-      state.zoneAssignments.find((a) => a.versionId === versionId && a.zoneId === zoneId),
-    [state.zoneAssignments]
+      state.tramos
+        .filter((t) => t.versionId === versionId && t.zoneId === zoneId)
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    [state.tramos]
   );
-
+  const sessionsOfTramo = useCallback(
+    (tramoId: string) => state.sessions.filter((x) => x.tramoId === tramoId).sort((a, b) => a.date.localeCompare(b.date)),
+    [state.sessions]
+  );
   const versionsInOrg = useCallback(
     (orgId: string) => state.versions.filter((v) => v.orgId === orgId),
     [state.versions]
@@ -332,10 +383,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const zonesInVersion = useCallback(
     (versionId: string) => {
-      const ids = state.zoneAssignments.filter((a) => a.versionId === versionId).map((a) => a.zoneId);
+      const ids = state.tramos.filter((t) => t.versionId === versionId).map((t) => t.zoneId);
       return state.zones.filter((z) => ids.includes(z.id));
     },
-    [state.zoneAssignments, state.zones]
+    [state.tramos, state.zones]
   );
 
   const visibleZonesInVersion = useCallback(
@@ -505,47 +556,180 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const attachZoneToVersion: AppStoreValue['attachZoneToVersion'] = useCallback(
-    (versionId, zoneId, startDate, endDate) => {
-      const existing = state.zoneAssignments.find((a) => a.versionId === versionId && a.zoneId === zoneId);
-      if (existing) {
-        const updated = { ...existing, startDate, endDate };
-        setState((prev) => ({
-          ...prev,
-          zoneAssignments: prev.zoneAssignments.map((a) => (a.id === existing.id ? updated : a)),
-        }));
-        return updated;
+  const orgCloseDays = (st: PersistedState, versionId: string): number => {
+    const orgId = st.versions.find((v) => v.id === versionId)?.orgId;
+    return st.orgs.find((o) => o.id === orgId)?.attendanceCloseBusinessDays ?? DEFAULT_CLOSE_BUSINESS_DAYS;
+  };
+
+  const validateTramoData = (d: { startDate: string; endDate: string; baseStart: string; baseEnd: string }): string | null => {
+    if (!isDateKey(d.startDate) || !isDateKey(d.endDate)) return 'Usa fechas con formato AAAA-MM-DD.';
+    if (d.endDate < d.startDate) return 'La fecha de término no puede ser anterior al inicio.';
+    if (!isTimeText(d.baseStart) || !isTimeText(d.baseEnd)) return 'Usa horas con formato HH:MM.';
+    if (d.baseEnd <= d.baseStart) return 'La hora de término debe ser posterior al inicio.';
+    return null;
+  };
+
+  const addTramo: AppStoreValue['addTramo'] = useCallback(
+    (versionId, zoneId, data) => {
+      const invalid = validateTramoData(data);
+      if (invalid) return { error: invalid };
+      const conflict = overlappingTramo(data, state.tramos.filter((t) => t.versionId === versionId && t.zoneId === zoneId));
+      if (conflict) {
+        return { error: `Se cruza con otro tramo de esta zona (${conflict.startDate} a ${conflict.endDate}).`, conflictWith: conflict };
       }
-      const assignment: ZoneAssignment = { id: uid('za'), versionId, zoneId, startDate, endDate };
-      setState((prev) => ({ ...prev, zoneAssignments: [...prev.zoneAssignments, assignment] }));
-      return assignment;
+      const tramo: Tramo = { id: uid('tr'), versionId, zoneId, ...data };
+      setState((prev) => ({
+        ...prev,
+        tramos: [...prev.tramos, tramo],
+        sessions: [...prev.sessions, ...generateSessions(tramo, orgCloseDays(prev, versionId))],
+      }));
+      return tramo;
     },
-    [state.zoneAssignments]
+    [state.tramos]
+  );
+
+  const updateTramo: AppStoreValue['updateTramo'] = useCallback(
+    (id, data) => {
+      const current = state.tramos.find((t) => t.id === id);
+      if (!current) return { error: 'No se encontró el tramo.' };
+      if (isTramoStarted(current)) return { error: 'El tramo ya inició: no se pueden cambiar sus fechas.' };
+      const invalid = validateTramoData(data);
+      if (invalid) return { error: invalid };
+      const conflict = overlappingTramo(
+        data,
+        state.tramos.filter((t) => t.versionId === current.versionId && t.zoneId === current.zoneId),
+        id
+      );
+      if (conflict) {
+        return { error: `Se cruza con otro tramo de esta zona (${conflict.startDate} a ${conflict.endDate}).`, conflictWith: conflict };
+      }
+      setState((prev) => {
+        const updated: Tramo = { ...current, ...data };
+        const old = new Map(prev.sessions.filter((x) => x.tramoId === id).map((x) => [x.date, x]));
+        // Los días que se mantienen conservan lo editado (horario, "sin sesión").
+        const regenerated = generateSessions(updated, orgCloseDays(prev, updated.versionId)).map((x) => {
+          const prevSession = old.get(x.date);
+          return prevSession ? { ...x, startTime: prevSession.startTime, endTime: prevSession.endTime, cancelled: prevSession.cancelled } : x;
+        });
+        return {
+          ...prev,
+          tramos: prev.tramos.map((t) => (t.id === id ? updated : t)),
+          sessions: [...prev.sessions.filter((x) => x.tramoId !== id), ...regenerated],
+        };
+      });
+      return { ok: true };
+    },
+    [state.tramos]
+  );
+
+  const deleteTramo: AppStoreValue['deleteTramo'] = useCallback(
+    (id) => {
+      const current = state.tramos.find((t) => t.id === id);
+      if (!current) return { error: 'No se encontró el tramo.' };
+      if (isTramoStarted(current)) return { error: 'El tramo ya inició: no se puede eliminar.' };
+      setState((prev) => ({
+        ...prev,
+        tramos: prev.tramos.filter((t) => t.id !== id),
+        sessions: prev.sessions.filter((x) => x.tramoId !== id),
+        staffAssignments: prev.staffAssignments.filter((a) => a.tramoId !== id),
+      }));
+      return { ok: true };
+    },
+    [state.tramos]
   );
 
   const detachZoneFromVersion = useCallback((versionId: string, zoneId: string) => {
-    setState((prev) => ({
-      ...prev,
-      zoneAssignments: prev.zoneAssignments.filter((a) => !(a.versionId === versionId && a.zoneId === zoneId)),
-      staffAssignments: prev.staffAssignments.filter((a) => !(a.versionId === versionId && a.zoneId === zoneId)),
-    }));
-  }, []);
-
-  const assignStaff = useCallback((versionId: string, userId: string, zoneId: string) => {
     setState((prev) => {
-      if (prev.staffAssignments.some((a) => a.versionId === versionId && a.userId === userId && a.zoneId === zoneId)) return prev;
-      return { ...prev, staffAssignments: [...prev.staffAssignments, { id: uid('sa'), versionId, userId, zoneId }] };
+      const ids = new Set(prev.tramos.filter((t) => t.versionId === versionId && t.zoneId === zoneId).map((t) => t.id));
+      return {
+        ...prev,
+        tramos: prev.tramos.filter((t) => !ids.has(t.id)),
+        sessions: prev.sessions.filter((x) => !ids.has(x.tramoId)),
+        staffAssignments: prev.staffAssignments.filter((a) => !ids.has(a.tramoId)),
+      };
     });
   }, []);
 
-  const unassignStaff = useCallback((versionId: string, userId: string, zoneId: string) => {
+  const setSessionTime: AppStoreValue['setSessionTime'] = useCallback((sessionId, startTime, endTime) => {
+    if (!isTimeText(startTime) || !isTimeText(endTime)) return { error: 'Usa horas con formato HH:MM.' };
+    if (endTime <= startTime) return { error: 'La hora de término debe ser posterior al inicio.' };
     setState((prev) => ({
       ...prev,
-      staffAssignments: prev.staffAssignments.filter(
-        (a) => !(a.versionId === versionId && a.userId === userId && a.zoneId === zoneId)
-      ),
+      sessions: prev.sessions.map((x) => (x.id === sessionId ? { ...x, startTime, endTime } : x)),
+    }));
+    return { ok: true };
+  }, []);
+
+  const setSessionCancelled = useCallback((sessionId: string, cancelled: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      sessions: prev.sessions.map((x) => (x.id === sessionId ? { ...x, cancelled } : x)),
     }));
   }, []);
+
+  const setCloseBusinessDays = useCallback((orgId: string, days: number) => {
+    const n = Math.max(0, Math.min(10, Math.round(days)));
+    setState((prev) => {
+      const orgVersionIds = new Set(prev.versions.filter((v) => v.orgId === orgId).map((v) => v.id));
+      const now = Date.now();
+      return {
+        ...prev,
+        orgs: prev.orgs.map((o) => (o.id === orgId ? { ...o, attendanceCloseBusinessDays: n } : o)),
+        // Solo se recalculan las sesiones que aún no cerraron.
+        sessions: prev.sessions.map((x) =>
+          orgVersionIds.has(x.versionId) && new Date(x.closesAt).getTime() > now
+            ? { ...x, closesAt: closesAtFor(x.date, n) }
+            : x
+        ),
+      };
+    });
+  }, []);
+
+  const assignStaff = useCallback((tramoId: string, userId: string) => {
+    setState((prev) => {
+      const t = prev.tramos.find((x) => x.id === tramoId);
+      if (!t) return prev;
+      if (prev.staffAssignments.some((a) => a.tramoId === tramoId && a.userId === userId)) return prev;
+      return {
+        ...prev,
+        staffAssignments: [
+          ...prev.staffAssignments,
+          { id: uid('sa'), userId, tramoId, versionId: t.versionId, zoneId: t.zoneId },
+        ],
+      };
+    });
+  }, []);
+
+  const unassignStaff = useCallback((tramoId: string, userId: string) => {
+    setState((prev) => ({
+      ...prev,
+      staffAssignments: prev.staffAssignments.filter((a) => !(a.tramoId === tramoId && a.userId === userId)),
+    }));
+  }, []);
+
+  const copyStaffFromPreviousTramo = useCallback(
+    (tramoId: string): number => {
+      const t = state.tramos.find((x) => x.id === tramoId);
+      if (!t) return 0;
+      const previous = state.tramos
+        .filter((x) => x.versionId === t.versionId && x.zoneId === t.zoneId && x.endDate < t.startDate)
+        .sort((a, b) => b.endDate.localeCompare(a.endDate))[0];
+      if (!previous) return 0;
+      const toCopy = state.staffAssignments.filter(
+        (a) => a.tramoId === previous.id && !state.staffAssignments.some((b) => b.tramoId === tramoId && b.userId === a.userId)
+      );
+      if (toCopy.length === 0) return 0;
+      setState((prev) => ({
+        ...prev,
+        staffAssignments: [
+          ...prev.staffAssignments,
+          ...toCopy.map((a) => ({ id: uid('sa'), userId: a.userId, tramoId, versionId: t.versionId, zoneId: t.zoneId })),
+        ],
+      }));
+      return toCopy.length;
+    },
+    [state.tramos, state.staffAssignments]
+  );
 
   const logZoneContact = useCallback((zoneId: string, reason: string, byUserId?: string) => {
     setState((prev) => ({
@@ -616,22 +800,26 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const confirmAttendance: AppStoreValue['confirmAttendance'] = useCallback(
     ({ versionId, zoneId, entries, confirmedBy, groupPhotoId }) => {
       const now = new Date().toISOString();
-      const assignment = state.zoneAssignments.find((a) => a.versionId === versionId && a.zoneId === zoneId);
+      const day = localDayKey(now);
+      const tramo = tramoOfDate(state.tramos.filter((t) => t.versionId === versionId && t.zoneId === zoneId), day);
+      const session = tramo ? state.sessions.find((x) => x.tramoId === tramo.id && x.date === day) : undefined;
       const record: AttendanceRecord = {
         id: uid('att'),
         date: now,
         versionId,
         zoneId,
+        tramoId: tramo?.id,
+        sessionId: session?.id,
         entries,
         confirmedBy,
         confirmedAt: now,
         groupPhotoId: groupPhotoId ?? uid('groupphoto'),
-        photoRetainedUntil: photoRetentionDeadline(now, assignment),
+        photoRetainedUntil: photoRetentionDeadline(now, tramo),
       };
       setState((prev) => ({ ...prev, attendance: [record, ...prev.attendance] }));
       return record;
     },
-    [state.zoneAssignments]
+    [state.tramos, state.sessions]
   );
 
   const listAttendance = useCallback(
@@ -667,7 +855,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       users: state.users,
       zones: state.zones,
       versions: state.versions,
-      zoneAssignments: state.zoneAssignments,
+      tramos: state.tramos,
+      sessions: state.sessions,
       staffAssignments: state.staffAssignments,
       students: state.students,
       consents: state.consents,
@@ -679,7 +868,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       getStudent,
       getStudentByQr,
       getActiveConsent,
-      getZoneAssignment,
+      getTramo,
+      tramosOf,
+      sessionsOfTramo,
       versionsInOrg,
       findVersion,
       zonesInOrg,
@@ -702,10 +893,16 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       setUserPassword,
       createVersion,
       createZone,
-      attachZoneToVersion,
+      addTramo,
+      updateTramo,
+      deleteTramo,
       detachZoneFromVersion,
+      setSessionTime,
+      setSessionCancelled,
+      setCloseBusinessDays,
       assignStaff,
       unassignStaff,
+      copyStaffFromPreviousTramo,
       logZoneContact,
       enrollStudent,
       signConsent,
@@ -725,7 +922,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       getStudent,
       getStudentByQr,
       getActiveConsent,
-      getZoneAssignment,
+      getTramo,
+      tramosOf,
+      sessionsOfTramo,
       versionsInOrg,
       findVersion,
       zonesInOrg,
@@ -748,10 +947,16 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       setUserPassword,
       createVersion,
       createZone,
-      attachZoneToVersion,
+      addTramo,
+      updateTramo,
+      deleteTramo,
       detachZoneFromVersion,
+      setSessionTime,
+      setSessionCancelled,
+      setCloseBusinessDays,
       assignStaff,
       unassignStaff,
+      copyStaffFromPreviousTramo,
       logZoneContact,
       enrollStudent,
       signConsent,

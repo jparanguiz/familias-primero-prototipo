@@ -1,26 +1,29 @@
 import React, { useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen, ScreenHeader } from '@/components/Screen';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Banner } from '@/components/Banner';
 import { Select } from '@/components/Select';
-import { Pressable } from 'react-native';
 import { VersionPicker, useActiveVersion } from '@/components/VersionPicker';
 import { useAppStore } from '@/store/AppStore';
 import { useActiveOrgId, useVisibleZoneIds } from '@/store/useScope';
 import { isValidEmail } from '@/domain/auth';
-import { formatDate } from '@/domain/format';
-import { isZoneStarted, versionLabel } from '@/domain/retention';
+import { versionLabel } from '@/domain/retention';
+import { isTramoStarted, tramoLabel } from '@/domain/tramos';
+import { Tramo } from '@/domain/types';
 import { colors, fonts, fontSize, radius, spacing } from '@/theme';
 
 /**
- * El coordinador crea tutores y los asigna a sus zonas en una versión.
- * Una vez que la versión inicia en la zona, la asignación queda bloqueada:
- * solo un administrador o superusuario puede cambiarla (en "Usuarios del equipo").
+ * El coordinador crea tutores y los asigna a sus zonas, por tramo.
+ * Cada tramo se bloquea por separado: una vez que inicia, solo un administrador
+ * o superusuario puede cambiar sus tutores (en "Usuarios del equipo").
  */
 export default function CoordinadorTutores() {
-  const { inviteUser, usersInOrg, getZone, getZoneAssignment, staffAssignments, assignStaff, unassignStaff } = useAppStore();
+  const {
+    inviteUser, usersInOrg, getZone, tramosOf, staffAssignments,
+    assignStaff, unassignStaff, copyStaffFromPreviousTramo,
+  } = useAppStore();
   const orgId = useActiveOrgId();
   const { active } = useActiveVersion();
   const myZones = useVisibleZoneIds(active?.id ?? null);
@@ -28,47 +31,53 @@ export default function CoordinadorTutores() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [email, setEmail] = useState('');
-  const [zoneForNew, setZoneForNew] = useState<string | null>(null);
+  const [tramoForNew, setTramoForNew] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
-  const assignedTo = (zoneId: string) =>
-    active
-      ? staffAssignments
-          .filter((a) => a.versionId === active.id && a.zoneId === zoneId)
-          .map((a) => tutors.find((t) => t.id === a.userId))
-          .filter((t): t is NonNullable<typeof t> => Boolean(t))
-      : [];
+  const tramosOfZone = (zoneId: string): Tramo[] => (active ? tramosOf(active.id, zoneId) : []);
+  const assignedTo = (tramoId: string) =>
+    staffAssignments
+      .filter((a) => a.tramoId === tramoId)
+      .map((a) => tutors.find((t) => t.id === a.userId))
+      .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
-  const lockedZone = (zoneId: string) => (active ? isZoneStarted(getZoneAssignment(active.id, zoneId)) : true);
-  // Zonas donde aún se puede asignar (la versión no ha iniciado).
-  const openZones = myZones.filter((z) => !lockedZone(z));
+  // Tramos de mis zonas que aún no inician (los únicos donde puedo asignar).
+  const openTramos = myZones.flatMap((z) => tramosOfZone(z)).filter((t) => !isTramoStarted(t));
+  const tramoOption = (t: Tramo) => ({
+    value: t.id,
+    label: getZone(t.zoneId)?.name ?? t.zoneId,
+    sublabel: tramoLabel(t),
+  });
 
-  const createAndAssign = (zoneId: string, mail: string): string | null => {
-    if (!orgId || !active) return 'No hay versión activa.';
+  const createAndAssign = (tramoId: string, mail: string): string | null => {
+    const t = openTramos.find((x) => x.id === tramoId);
+    if (!orgId || !t) return 'Elige un tramo de tus zonas que aún no haya iniciado.';
     if (!isValidEmail(mail)) return 'Ingresa un correo válido.';
-    if (!myZones.includes(zoneId) || lockedZone(zoneId)) return 'La versión ya inició en esta zona.';
     const res = inviteUser(orgId, mail.trim(), 'tutor');
     if ('error' in res) return res.error;
-    assignStaff(active.id, res.id, zoneId);
+    assignStaff(t.id, res.id);
     return null;
   };
 
-  const openCreate = (zoneId: string | null) => {
+  const openCreate = (tramoId: string | null) => {
     setMsg(null);
     setEmail('');
-    setZoneForNew(zoneId);
+    setTramoForNew(tramoId ?? (openTramos.length === 1 ? openTramos[0].id : null));
     setShowCreate(true);
   };
   const closeCreate = () => {
     setShowCreate(false);
     setMsg((m) => (m?.tone === 'error' ? null : m));
   };
-
   const handleCreate = () => {
-    if (!zoneForNew) return setMsg({ tone: 'error', text: 'Elige una de tus zonas que aún no haya iniciado.' });
-    const err = createAndAssign(zoneForNew, email);
+    if (!tramoForNew) return setMsg({ tone: 'error', text: 'Elige una zona y tramo que aún no haya iniciado.' });
+    const err = createAndAssign(tramoForNew, email);
     if (err) return setMsg({ tone: 'error', text: err });
-    setMsg({ tone: 'success', text: `Invitación enviada a ${email.trim()} y tutor asignado a ${getZone(zoneForNew)?.name}. Completa su registro en su primer ingreso.` });
+    const t = openTramos.find((x) => x.id === tramoForNew)!;
+    setMsg({
+      tone: 'success',
+      text: `Invitación enviada a ${email.trim()} y tutor asignado a ${getZone(t.zoneId)?.name} (${tramoLabel(t)}). Completa su registro en su primer ingreso.`,
+    });
     setEmail('');
     setShowCreate(false);
   };
@@ -79,42 +88,41 @@ export default function CoordinadorTutores() {
       <VersionPicker />
       <Banner
         tone="info"
-        text="Puedes crear y asignar tutores mientras la versión no haya iniciado en la zona. Después, solo un administrador puede cambiarlo."
+        text="Puedes crear y asignar tutores en cada tramo mientras no haya iniciado. Después, solo un administrador puede cambiarlo."
       />
       {myZones.length === 0 ? <Banner tone="warning" text="No tienes zonas a cargo en esta versión." /> : null}
 
       {myZones.length > 0 ? (
         <>
           <View style={{ marginTop: spacing.lg }}>
-            <Button label="Crear tutor" onPress={() => openCreate(null)} disabled={openZones.length === 0} />
+            <Button label="Crear tutor" onPress={() => openCreate(null)} disabled={openTramos.length === 0} />
           </View>
-          {openZones.length === 0 ? (
-            <Banner tone="neutral" text="No hay zonas a tu cargo donde la versión aún no haya iniciado." />
+          {openTramos.length === 0 ? (
+            <Banner tone="neutral" text="No hay tramos de tus zonas que aún no hayan iniciado." />
           ) : null}
           {msg && !showCreate ? <Banner tone={msg.tone} text={msg.text} /> : null}
-
           <Text style={styles.sectionLabel}>Zonas y tutores</Text>
         </>
       ) : null}
 
-      {myZones.map((zoneId) => {
-        const assignment = active ? getZoneAssignment(active.id, zoneId) : undefined;
-        const assigned = assignedTo(zoneId);
-        return (
-          <ZoneCard
-            key={zoneId}
-            name={getZone(zoneId)?.name ?? zoneId}
-            startText={assignment ? `Inicia el ${formatDate(assignment.startDate)}` : 'Sin fechas'}
-            locked={lockedZone(zoneId)}
-            assigned={assigned}
-            candidates={tutors.filter((t) => !assigned.some((a) => a.id === t.id))}
-            defaultOpen={myZones.length === 1}
-            onAssign={(id) => active && assignStaff(active.id, id, zoneId)}
-            onRemove={(id) => active && unassignStaff(active.id, id, zoneId)}
-            onRequestCreate={() => openCreate(zoneId)}
-          />
-        );
-      })}
+      {myZones.map((zoneId) => (
+        <ZoneCard
+          key={zoneId}
+          name={getZone(zoneId)?.name ?? zoneId}
+          tramos={tramosOfZone(zoneId)}
+          tutors={tutors}
+          assignedTo={assignedTo}
+          defaultOpen={myZones.length === 1}
+          onAssign={(tramoId, userId) => assignStaff(tramoId, userId)}
+          onRemove={(tramoId, userId) => unassignStaff(tramoId, userId)}
+          onRequestCreate={openCreate}
+          onCopy={(tramoId) => {
+            const n = copyStaffFromPreviousTramo(tramoId);
+            setMsg({ tone: n > 0 ? 'success' : 'error', text: n > 0 ? `Se copiaron ${n} tutor${n === 1 ? '' : 'es'} del tramo anterior.` : 'No hay tutores nuevos para copiar del tramo anterior.' });
+          }}
+        />
+      ))}
+
       <Modal visible={showCreate} animationType="slide" onRequestClose={closeCreate}>
         <View style={styles.modal}>
           <View style={styles.modalHeader}>
@@ -127,13 +135,13 @@ export default function CoordinadorTutores() {
             {msg && msg.tone === 'error' ? <Banner tone="error" text={msg.text} /> : null}
             <Field label="Correo del tutor" value={email} onChangeText={setEmail} placeholder="tutor@organizacion.cl" keyboardType="email-address" autoCapitalize="none" />
             <Select
-              label="Zona"
-              placeholder="Elige una zona"
-              value={zoneForNew}
-              onChange={setZoneForNew}
-              options={openZones.map((z) => ({ value: z, label: getZone(z)?.name ?? z }))}
+              label="Zona y tramo"
+              placeholder="Elige una zona y tramo"
+              value={tramoForNew}
+              onChange={setTramoForNew}
+              options={openTramos.map(tramoOption)}
             />
-            <Button label="Enviar invitación" onPress={handleCreate} disabled={!isValidEmail(email) || !zoneForNew} />
+            <Button label="Enviar invitación" onPress={handleCreate} disabled={!isValidEmail(email) || !tramoForNew} />
           </View>
         </View>
       </Modal>
@@ -146,82 +154,97 @@ type TutorUser = { id: string; name: string; email: string; status?: string };
 
 function ZoneCard({
   name,
-  startText,
-  locked,
-  assigned,
-  candidates,
+  tramos,
+  tutors,
+  assignedTo,
   defaultOpen,
   onAssign,
   onRemove,
   onRequestCreate,
+  onCopy,
 }: {
   name: string;
-  startText: string;
-  locked: boolean;
-  assigned: TutorUser[];
-  candidates: TutorUser[];
+  tramos: Tramo[];
+  tutors: TutorUser[];
+  assignedTo: (tramoId: string) => TutorUser[];
   defaultOpen: boolean;
-  onAssign: (userId: string) => void;
-  onRemove: (userId: string) => void;
-  onRequestCreate: () => void;
+  onAssign: (tramoId: string, userId: string) => void;
+  onRemove: (tramoId: string, userId: string) => void;
+  onRequestCreate: (tramoId: string) => void;
+  onCopy: (tramoId: string) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const uniqueTutors = new Set(tramos.flatMap((t) => assignedTo(t.id).map((u) => u.id))).size;
+
   return (
     <View style={styles.card}>
       <Pressable onPress={() => setOpen((o) => !o)} style={styles.head} accessibilityRole="button" accessibilityState={{ expanded: open }}>
         <View style={{ flex: 1 }}>
           <Text style={styles.zoneName}>{name}</Text>
           <Text style={styles.meta}>
-            {startText}{locked ? ' · bloqueada 🔒' : ''}
+            {tramos.length} {tramos.length === 1 ? 'tramo' : 'tramos'} · {uniqueTutors} {uniqueTutors === 1 ? 'tutor' : 'tutores'}
           </Text>
-          <Text style={styles.meta}>{assigned.length} {assigned.length === 1 ? 'tutor' : 'tutores'}</Text>
         </View>
         <Text style={styles.chev}>{open ? '⌃' : '⌄'}</Text>
       </Pressable>
 
-      {open ? (
-        <View>
-          {assigned.length === 0 ? (
-            <Text style={styles.empty}>Sin tutores asignados.</Text>
-          ) : (
-            assigned.map((t) => (
-              <View key={t.id} style={styles.row}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.tName}>{t.name || t.email}</Text>
-                  {/* Con el registro completo se muestra nombre y apellido; antes, el correo invitado. */}
-                  {t.status === 'invitado' || !t.name ? <Text style={styles.meta}>Invitación pendiente</Text> : null}
-                </View>
-                {locked ? (
-                  <Text style={styles.lock}>🔒</Text>
+      {open
+        ? tramos.map((t) => {
+            const locked = isTramoStarted(t);
+            const assigned = assignedTo(t.id);
+            const candidates = tutors.filter((u) => !assigned.some((a) => a.id === u.id));
+            return (
+              <View key={t.id} style={styles.tramo}>
+                <Text style={styles.tramoTitle}>
+                  {tramoLabel(t)}{locked ? ' · bloqueado 🔒' : ''}
+                </Text>
+                {assigned.length === 0 ? (
+                  <Text style={styles.empty}>Sin tutores asignados.</Text>
                 ) : (
-                  <Pressable onPress={() => onRemove(t.id)} accessibilityRole="button">
-                    <Text style={styles.remove}>Quitar</Text>
-                  </Pressable>
+                  assigned.map((u) => (
+                    <View key={u.id} style={styles.row}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.tName}>{u.name || u.email}</Text>
+                        {u.status === 'invitado' || !u.name ? <Text style={styles.meta}>Invitación pendiente</Text> : null}
+                      </View>
+                      {locked ? (
+                        <Text style={styles.lock}>🔒</Text>
+                      ) : (
+                        <Pressable onPress={() => onRemove(t.id, u.id)} accessibilityRole="button">
+                          <Text style={styles.remove}>Quitar</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  ))
+                )}
+                {locked ? (
+                  <Text style={styles.empty}>Este tramo ya inició. Solo un administrador puede cambiar sus tutores.</Text>
+                ) : (
+                  <View style={{ marginTop: spacing.sm }}>
+                    <Select
+                      label="Asignar tutor"
+                      placeholder="Elige un tutor o crea uno nuevo"
+                      value={null}
+                      onChange={(id) => {
+                        if (id === NEW) onRequestCreate(t.id);
+                        else onAssign(t.id, id);
+                      }}
+                      options={[
+                        { value: NEW, label: '+ Crear tutor nuevo', sublabel: 'Abre el formulario con este tramo' },
+                        ...candidates.map((u) => ({ value: u.id, label: u.name || u.email, sublabel: u.name ? undefined : 'Invitación pendiente' })),
+                      ]}
+                    />
+                    {tramos.length > 1 ? (
+                      <Pressable onPress={() => onCopy(t.id)} accessibilityRole="button">
+                        <Text style={styles.copy}>Copiar tutores del tramo anterior</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
                 )}
               </View>
-            ))
-          )}
-          {locked ? (
-            <Text style={styles.empty}>La versión ya inició en esta zona. Solo un administrador puede cambiar los tutores.</Text>
-          ) : (
-            <View style={{ marginTop: spacing.sm }}>
-              <Select
-                label="Asignar tutor"
-                placeholder="Elige un tutor o crea uno nuevo"
-                value={null}
-                onChange={(id) => {
-                  if (id === NEW) onRequestCreate();
-                  else onAssign(id);
-                }}
-                options={[
-                  { value: NEW, label: '+ Crear tutor nuevo', sublabel: 'Abre el formulario con esta zona' },
-                  ...candidates.map((t) => ({ value: t.id, label: t.name || t.email, sublabel: t.name ? undefined : 'Invitación pendiente' })),
-                ]}
-              />
-            </View>
-          )}
-        </View>
-      ) : null}
+            );
+          })
+        : null}
     </View>
   );
 }
@@ -235,6 +258,9 @@ const styles = StyleSheet.create({
   modalTitle: { fontFamily: fonts.semibold, fontSize: fontSize.subtitle, color: colors.textPrimary },
   modalClose: { fontFamily: fonts.medium, fontSize: fontSize.body, color: colors.primaryDark },
   modalBody: { padding: spacing.xl },
+  tramo: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.borderSoft },
+  tramoTitle: { fontFamily: fonts.medium, fontSize: fontSize.small, color: colors.primaryDark },
+  copy: { fontFamily: fonts.medium, fontSize: fontSize.caption, color: colors.primaryDark, paddingTop: spacing.sm },
   newBox: { marginTop: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md },
   cancel: { fontFamily: fonts.medium, fontSize: fontSize.caption, color: colors.textSecondary, textAlign: 'center', paddingTop: spacing.sm },
   zoneName: { fontFamily: fonts.medium, fontSize: fontSize.body, color: colors.textPrimary },

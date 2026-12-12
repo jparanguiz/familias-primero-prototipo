@@ -8,34 +8,34 @@ Referencias: **R** = Requirement, **D** = decisión acordada, **Dis** = decisió
 
 Rama: `tramos-sesiones`
 
-- [ ] A1. Modelo y dominio de tramos
-  - [ ] A1.1 En `src/domain/types.ts`: agregar `Tramo` y `ProgramSession`; reemplazar `StaffAssignment` por la versión con `tramoId`; agregar `attendanceCloseBusinessDays` a `Organization`; agregar `tramoId`, `sessionId` opcionales a `AttendanceRecord`. _R1.1, R1.2, R2.1, D1, D2_
-  - [ ] A1.2 Crear `src/domain/tramos.ts` con `overlappingTramo`, `generateSessions`, `addBusinessDays`, `closesAtFor`, `isTramoStarted`, `localDayKey`, `tramoOfDate`. _R1.2, R1.3, R2.1, D1, Dis 7, Dis 9_
-  - [ ] A1.3 Verificar con un script: cruce de fechas (inclusivo), viernes + 1 día hábil = fin del lunes, plazo 0, tramo de un día, día fuera de tramo. _R1.3, D1_
-- [ ] A2. Migración v4 → v5
-  - [ ] A2.1 Crear `src/domain/migration.ts` con `migrateState` y `schemaVersion`: `ZoneAssignment` → `Tramo` (mismo `id`, horario base 09:00–13:00), generar sesiones, asignar `tramoId` a `StaffAssignment`, `tramoId`/`sessionId` a los registros de asistencia, plazo de cierre 1 en cada organización. Idempotente. _R1.7, R1.6_
-  - [ ] A2.2 Conectar la migración en la carga de `AppStore.tsx`, junto con `mergeSeed` y `dedupeVersions`. Dejar de escribir `zoneAssignments`. _R1.7_
-  - [ ] A2.3 Verificar con un script: estado v4 con zona sin tutores, con dos tutores y con un registro fuera de todo tramo; migrar dos veces y comprobar que no cambia. _R1.7_
-- [ ] A3. Store
-  - [ ] A3.1 Reemplazar `attachZoneToVersion`, `detachZoneFromVersion`, `getZoneAssignment` por `addTramo`, `updateTramo`, `deleteTramo`, `tramosOf`, `getTramo`. `addTramo` rechaza cruces indicando el tramo que choca; `updateTramo` y `deleteTramo` solo actúan sobre tramos que no han iniciado. Borrar un tramo borra sus sesiones y sus asignaciones de staff. _R1.1, R1.3, R1.4_
-  - [ ] A3.2 Agregar `setSessionTime`, `setSessionCancelled`, `setCloseBusinessDays` (recalcula `closesAt` solo de sesiones que no han cerrado). _R2.2, R2.3, D1_
-  - [ ] A3.3 Pasar `assignStaff` y `unassignStaff` a `tramoId`. Actualizar `zonesInVersion`, `visibleZonesInVersion` y los llamadores. _D2_
-  - [ ] A3.4 `confirmAttendance`: guardar `tramoId` y `sessionId`; calcular `photoRetainedUntil` con el tramo. Actualizar `photoRetentionDeadline` y `enrollableVersions` en `retention.ts`; reemplazar `isZoneStarted` por `isTramoStarted`. _R1.6_
-- [ ] A4. Pantallas del administrador
-  - [ ] A4.1 `app/admin/zonas/index.tsx` y `agregar.tsx`: lista de tramos por zona, "Agregar tramo" con inicio, fin sugerido (inicio + 10 días hábiles, editable) y horario base; mensaje de cruce; editar y eliminar tramos no iniciados. _R1.1–R1.4, R2.1_
-  - [ ] A4.2 Nueva `app/admin/zonas/sesiones.tsx`: días del tramo con horario editable, marca "sin sesión" y fecha de cierre visible. _R2.2, R2.3, D1_
-  - [ ] A4.3 Nueva `app/admin/configuracion.tsx` y tile en los inicios del administrador y del superusuario (en organización): plazo de cierre en días hábiles. _D1_
-  - [ ] A4.4 Carga masiva de zonas (`crear.tsx`) y plantilla: si la zona ya está en la versión, la fila agrega un tramo; las filas con cruce se informan sin detener la importación. _R1.1, R1.3_
-  - [ ] A4.5 `app/admin/usuarios.tsx`: asignación de tutores por tramo. _D2_
-- [ ] A5. Pantalla del coordinador
-  - [ ] A5.1 `app/coordinador/tutores.tsx`: cada zona lista sus tramos; cada tramo se asigna y se bloquea por separado según `isTramoStarted`; el botón "Copiar tutores del tramo anterior". _D2, Dis 3_
-- [ ] A6. Seguimiento y monitoreo
-  - [ ] A6.1 `attendanceStats.ts` y `monitor.ts`: días válidos = todos los tramos de la zona en la versión; `dayKeyOf` pasa a fecha local. Reemplazar el filtro de ventana única en `seguimiento.tsx`. _R1.5, Dis 7_
-  - [ ] A6.2 `monitoreo.tsx`: filtrar los días de la matriz por los tramos de cada zona. _R1.5_
-- [ ] A7. Datos de ejemplo, documentación y entrega
-  - [ ] A7.1 `seed.ts` a tramos; una zona de ejemplo con dos tramos en la misma versión; sesiones generadas. _R1.1_
-  - [ ] A7.2 Actualizar `docs/manual-usuario.md` (tramos, sesiones, plazo de cierre, bloqueo por tramo) y README (modelo de datos, conceptos). _R1, R2_
-  - [ ] A7.3 `tsc`, `expo export`, PR "Tramos y sesiones", merge, deploy en verde, revisar el sitio con datos migrados. Reportar al Product Owner.
+- [x] A1. Modelo y dominio de tramos
+  - [x] A1.1 En `src/domain/types.ts`: agregar `Tramo` y `ProgramSession`; reemplazar `StaffAssignment` por la versión con `tramoId`; agregar `attendanceCloseBusinessDays` a `Organization`; agregar `tramoId`, `sessionId` opcionales a `AttendanceRecord`. _R1.1, R1.2, R2.1, D1, D2_
+  - [x] A1.2 Crear `src/domain/tramos.ts` con `overlappingTramo`, `generateSessions`, `addBusinessDays`, `closesAtFor`, `isTramoStarted`, `localDayKey`, `tramoOfDate`. _R1.2, R1.3, R2.1, D1, Dis 7, Dis 9_
+  - [x] A1.3 Verificar con un script: cruce de fechas (inclusivo), viernes + 1 día hábil = fin del lunes, plazo 0, tramo de un día, día fuera de tramo. _R1.3, D1_
+- [x] A2. Migración v4 → v5
+  - [x] A2.1 Crear `src/domain/migration.ts` con `migrateState` y `schemaVersion`: `ZoneAssignment` → `Tramo` (mismo `id`, horario base 09:00–13:00), generar sesiones, asignar `tramoId` a `StaffAssignment`, `tramoId`/`sessionId` a los registros de asistencia, plazo de cierre 1 en cada organización. Idempotente. _R1.7, R1.6_
+  - [x] A2.2 Conectar la migración en la carga de `AppStore.tsx`, junto con `mergeSeed` y `dedupeVersions`. Dejar de escribir `zoneAssignments`. _R1.7_
+  - [x] A2.3 Verificar con un script: estado v4 con zona sin tutores, con dos tutores y con un registro fuera de todo tramo; migrar dos veces y comprobar que no cambia. _R1.7_
+- [x] A3. Store
+  - [x] A3.1 Reemplazar `attachZoneToVersion`, `detachZoneFromVersion`, `getZoneAssignment` por `addTramo`, `updateTramo`, `deleteTramo`, `tramosOf`, `getTramo`. `addTramo` rechaza cruces indicando el tramo que choca; `updateTramo` y `deleteTramo` solo actúan sobre tramos que no han iniciado. Borrar un tramo borra sus sesiones y sus asignaciones de staff. _R1.1, R1.3, R1.4_
+  - [x] A3.2 Agregar `setSessionTime`, `setSessionCancelled`, `setCloseBusinessDays` (recalcula `closesAt` solo de sesiones que no han cerrado). _R2.2, R2.3, D1_
+  - [x] A3.3 Pasar `assignStaff` y `unassignStaff` a `tramoId`. Actualizar `zonesInVersion`, `visibleZonesInVersion` y los llamadores. _D2_
+  - [x] A3.4 `confirmAttendance`: guardar `tramoId` y `sessionId`; calcular `photoRetainedUntil` con el tramo. Actualizar `photoRetentionDeadline` y `enrollableVersions` en `retention.ts`; reemplazar `isZoneStarted` por `isTramoStarted`. _R1.6_
+- [x] A4. Pantallas del administrador
+  - [x] A4.1 `app/admin/zonas/index.tsx` y `agregar.tsx`: lista de tramos por zona, "Agregar tramo" con inicio, fin sugerido (inicio + 10 días hábiles, editable) y horario base; mensaje de cruce; editar y eliminar tramos no iniciados. _R1.1–R1.4, R2.1_
+  - [x] A4.2 Nueva `app/admin/zonas/sesiones.tsx`: días del tramo con horario editable, marca "sin sesión" y fecha de cierre visible. _R2.2, R2.3, D1_
+  - [x] A4.3 Nueva `app/admin/configuracion.tsx` y tile en los inicios del administrador y del superusuario (en organización): plazo de cierre en días hábiles. _D1_
+  - [x] A4.4 Carga masiva de zonas (`crear.tsx`) y plantilla: si la zona ya está en la versión, la fila agrega un tramo; las filas con cruce se informan sin detener la importación. _R1.1, R1.3_
+  - [x] A4.5 `app/admin/usuarios.tsx`: asignación de tutores por tramo. _D2_
+- [x] A5. Pantalla del coordinador
+  - [x] A5.1 `app/coordinador/tutores.tsx`: cada zona lista sus tramos; cada tramo se asigna y se bloquea por separado según `isTramoStarted`; el botón "Copiar tutores del tramo anterior". _D2, Dis 3_
+- [x] A6. Seguimiento y monitoreo
+  - [x] A6.1 `attendanceStats.ts` y `monitor.ts`: días válidos = todos los tramos de la zona en la versión; `dayKeyOf` pasa a fecha local. Reemplazar el filtro de ventana única en `seguimiento.tsx`. _R1.5, Dis 7_
+  - [x] A6.2 `monitoreo.tsx`: filtrar los días de la matriz por los tramos de cada zona. _R1.5_
+- [x] A7. Datos de ejemplo, documentación y entrega
+  - [x] A7.1 `seed.ts` a tramos; una zona de ejemplo con dos tramos en la misma versión; sesiones generadas. _R1.1_
+  - [x] A7.2 Actualizar `docs/manual-usuario.md` (tramos, sesiones, plazo de cierre, bloqueo por tramo) y README (modelo de datos, conceptos). _R1, R2_
+  - [x] A7.3 `tsc`, `expo export`, PR "Tramos y sesiones", merge, deploy en verde, revisar el sitio con datos migrados. Reportar al Product Owner.
 
 ## Fase B — Grupos por tutor (R3, D3)
 

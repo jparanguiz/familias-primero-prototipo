@@ -132,7 +132,7 @@ Ves las zonas que tienes a cargo en cada versión. No pasas asistencia. El menú
 **Equipo: Tutores de mis zonas**
 - Arriba está el botón **Crear tutor**, que abre el formulario (correo y zona). Se confirma con **Enviar invitación** (en el prototipo no se envía un correo real: la persona entra con ese correo y completa su registro en el primer ingreso). Debajo, cada zona es una tarjeta que se **abre y cierra** para ver sus tutores. Cada tutor aparece con su correo mientras su invitación está pendiente y con su nombre y apellido cuando completa su registro.
 - En cada zona, la lista **Asignar tutor** permite elegir un tutor que ya existe o **+ Crear tutor nuevo**, que abre la misma ventana de "Crear tutor" con esa zona ya elegida. También puedes **quitar** tutores de la zona.
-- Solo puedes hacerlo **mientras la versión no haya iniciado en la zona**, es decir, antes de su fecha de inicio. Después, la asignación queda bloqueada (🔒) y solo un administrador o superusuario puede cambiarla desde **Usuarios del equipo**.
+- La asignación es **por tramo**. Solo puedes cambiarla en un tramo **que no ha iniciado** (antes de su fecha de inicio). Cada tramo se bloquea por separado (🔒): una vez iniciado, solo un administrador o superusuario puede cambiarlo desde **Usuarios del equipo**. Si la zona tiene varios tramos, **Copiar tutores del tramo anterior** repite la asignación en un tramo nuevo.
 
 ## 7. Administrador
 
@@ -141,9 +141,12 @@ Gestionas el programa de tu organización. El inicio tiene dos grupos.
 ### Gestión
 - **Versiones del programa:** crea una versión eligiendo temporada y año. Si esa combinación ya existe, la app lo avisa y no deja crearla. Al tocar una versión llegas a sus zonas.
 - **Zonas (instituciones):**
-  - **Agregar zona** a una versión: suma una zona existente o crea una nueva. Al sumarla indicas sus fechas de inicio y término.
+  - **Agregar zona** a una versión: suma una zona existente o crea una nueva. Al sumarla indicas su primer **tramo**: fechas de inicio y término, y el horario base de las sesiones.
+  - **Tramos:** una zona puede tener más de un tramo en la misma versión (por ejemplo, el programa en dos períodos). En la tarjeta de la zona, **+ Agregar tramo** crea uno nuevo sin tocar los otros. Si las fechas se cruzan con otro tramo, la app lo rechaza e indica con cuál choca. Un tramo que aún no inicia se puede **Editar** o **Eliminar**.
+  - **Sesiones:** cada tramo tiene una sesión por día hábil. En **Sesiones** puedes cambiar el horario de un día o marcarlo **Sin sesión** (feriado, suspensión). Cada día muestra su **fecha de cierre**.
   - **Crear una zona nueva:** nombre, dirección, **región y comuna**, tipo y contacto responsable. La región y la comuna se usan para sugerir la zona más cercana a cada niño.
   - **Carga masiva** desde `.xlsx` o `.csv`, con una plantilla descargable. Columnas: `nombre`, `direccion`, `region`, `comuna`, `tipo`, `contacto_*`, y opcionales `version`, `inicio`, `fin`. Si el archivo trae versión y fecha de inicio válidas, la zona se suma a esa versión.
+- **Ajustes de asistencia:** plazo de cierre de cada sesión, en días hábiles (por defecto 1: una sesión del viernes cierra al final del lunes). La asistencia se puede pasar en cualquier horario hasta esa fecha.
 - **Usuarios del equipo:** invita a tutores y coordinadores con su correo (botón **Enviar invitación**) y los asigna a zonas por versión. También hay carga masiva. Es el único lugar donde se puede cambiar la asignación de un tutor en una zona que ya inició (el coordinador no puede).
 
 ### Programa
