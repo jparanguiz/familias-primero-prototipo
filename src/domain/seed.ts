@@ -64,17 +64,17 @@ export const SEED_ZONES: Zone[] = [
 // --- Usuarios del staff ---
 // Usuarios ya activos con clave de demo: demo123
 export const SEED_USERS: User[] = [
-  { id: 'u-super', name: 'Super Fundación', role: 'superusuario', orgId: null, email: 'super@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
-  { id: 'u-admin', name: 'Admin Fundación', role: 'admin', orgId: ORG_FUNDACION, email: 'admin@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
-  { id: 'u-coord', name: 'Carla Coordinadora', role: 'coordinador', orgId: ORG_FUNDACION, email: 'carla@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
-  { id: 'u-tutor1', name: 'Pedro Tutor', role: 'tutor', orgId: ORG_FUNDACION, email: 'pedro@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
-  { id: 'u-tutor2', name: 'Lucía Tutora', role: 'tutor', orgId: ORG_FUNDACION, email: 'lucia@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
-  { id: 'u-tutor3', name: 'Diego Tutor', role: 'tutor', orgId: ORG_FUNDACION, email: 'diego@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
+  { id: 'u-super', name: 'Super Fundación', role: 'superusuario', orgIds: [], email: 'super@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
+  { id: 'u-admin', name: 'Admin Fundación', role: 'admin', orgIds: [ORG_FUNDACION], email: 'admin@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
+  { id: 'u-coord', name: 'Carla Coordinadora', role: 'coordinador', orgIds: [ORG_FUNDACION], email: 'carla@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
+  { id: 'u-tutor1', name: 'Pedro Tutor', role: 'tutor', orgIds: [ORG_FUNDACION], email: 'pedro@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
+  { id: 'u-tutor2', name: 'Lucía Tutora', role: 'tutor', orgIds: [ORG_FUNDACION, ORG_MUNI], email: 'lucia@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
+  { id: 'u-tutor3', name: 'Diego Tutor', role: 'tutor', orgIds: [ORG_FUNDACION], email: 'diego@familiasprimero.cl', status: 'activo', passwordHash: DEMO_PWD },
   // Staff de la municipalidad
-  { id: 'u-admin-muni', name: 'Admin La Pintana', role: 'admin', orgId: ORG_MUNI, email: 'admin@lapintana.cl', status: 'activo', passwordHash: DEMO_PWD },
-  { id: 'u-tutor-muni', name: 'Rodrigo Tutor', role: 'tutor', orgId: ORG_MUNI, email: 'rodrigo@lapintana.cl', status: 'activo', passwordHash: DEMO_PWD },
+  { id: 'u-admin-muni', name: 'Admin La Pintana', role: 'admin', orgIds: [ORG_MUNI], email: 'admin@lapintana.cl', status: 'activo', passwordHash: DEMO_PWD },
+  { id: 'u-tutor-muni', name: 'Rodrigo Tutor', role: 'tutor', orgIds: [ORG_MUNI], email: 'rodrigo@lapintana.cl', status: 'activo', passwordHash: DEMO_PWD },
   // Usuario INVITADO para demostrar el primer ingreso (enrolamiento): nuevo@familiasprimero.cl
-  { id: 'u-invitado', name: '', role: 'tutor', orgId: ORG_FUNDACION, email: 'nuevo@familiasprimero.cl', status: 'invitado' },
+  { id: 'u-invitado', name: '', role: 'tutor', orgIds: [ORG_FUNDACION], email: 'nuevo@familiasprimero.cl', status: 'invitado' },
 ];
 
 // --- Versiones por organización (sin fechas propias) ---
@@ -113,6 +113,7 @@ export const SEED_STAFF_ASSIGNMENTS: StaffAssignment[] = [
   sa('sa4', 'u-tutor2', 'za1'),
   sa('sa5', 'u-tutor2', 'za2'),
   sa('sa6', 'u-tutor-muni', 'za3'),
+  sa('sa7', 'u-tutor2', 'za3'), // Lucía atiende una zona de la municipalidad además de las de la fundación
 ];
 
 const NAMES = [

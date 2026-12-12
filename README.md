@@ -89,6 +89,13 @@ como si fuera su administrador.
 - **Asignación de staff** (`StaffAssignment`): tutores y coordinadores se asignan **por
   tramo**. El coordinador solo puede cambiarla en tramos que no han iniciado; después, solo
   el administrador o el superusuario.
+- **Tutor en varias organizaciones** (`User.orgIds`): un tutor puede pertenecer a más de una
+  organización con un solo correo y una sola clave. Si un administrador invita a un correo que ya
+  es tutor de otra organización, se le agrega la membresía (la otra organización no ve datos de
+  esta). El tutor cambia de organización activa desde su encabezado; la licencia se evalúa por
+  organización (entra mientras alguna esté activa). Al asignarlo a un tramo se revisan las sesiones
+  de todas sus zonas: si chocan en fecha y horario se bloquea (de otra organización solo se informa
+  “choque de horario”); mañana en una zona y tarde en otra sí se permite.
 - **Grupo** (`Group`): conjunto de niños de una zona a cargo de un tutor en una versión. Cada
   tutor asignado a una zona tiene su grupo (con un solo tutor, un grupo único con todos los
   niños). Al llegar un segundo tutor se crea un grupo vacío y el coordinador reparte los niños;
@@ -195,6 +202,7 @@ panel. Columnas reconocidas (sin distinguir mayúsculas/acentos):
 | Verificación de cédula / RUN | `src/domain/run.ts` | ClaveÚnica / Registro Civil |
 | QR entre dispositivos | `src/domain/qr.ts` + `app/tutor/qr.tsx` | Enlace firmado / token server-side |
 | Envío de correo | `app/onboarding/1d.tsx` | Servicio de correo del backend |
+| Cruce de horarios entre organizaciones | `src/domain/scheduleConflicts.ts` | Consulta al backend, que ve las sesiones de todas las organizaciones del tutor sin exponerlas a las demás |
 
 ## Protección de datos
 

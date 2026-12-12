@@ -24,6 +24,10 @@ export function RoleHeader() {
   const org = orgId ? getOrg(orgId) : undefined;
   // Mientras se impersona, el org chip no debe editarse como superusuario.
   const isSuper = session.role === 'superusuario' && !impersonating;
+  // Un tutor con varias organizaciones puede cambiar de organización activa (como el superusuario).
+  const ownOrgs = user ? orgs.filter((o) => user.orgIds.includes(o.id)) : [];
+  const canSwitchOrg = isSuper || (session.role !== 'superusuario' && ownOrgs.length > 1);
+  const switchable = isSuper ? orgs : ownOrgs;
 
   const handleSwitch = () => {
     signOut();
@@ -46,14 +50,16 @@ export function RoleHeader() {
             <Text style={styles.name}>{name}</Text>
             {org ? (
               <Pressable
-                onPress={isSuper ? () => setOrgOpen(true) : undefined}
-                disabled={!isSuper}
+                onPress={canSwitchOrg ? () => setOrgOpen(true) : undefined}
+                disabled={!canSwitchOrg}
+                accessibilityRole={canSwitchOrg ? 'button' : undefined}
+                accessibilityLabel={canSwitchOrg ? 'Cambiar organización' : undefined}
                 hitSlop={6}
               >
                 <Text style={styles.org}>
                   {org.name}
                   {org.license.status === 'suspendida' ? ' · licencia suspendida' : ''}
-                  {isSuper ? '  ▾' : ''}
+                  {canSwitchOrg ? '  ▾' : ''}
                 </Text>
               </Pressable>
             ) : null}
@@ -75,21 +81,22 @@ export function RoleHeader() {
         </View>
       ) : null}
 
-      {isSuper ? (
+      {canSwitchOrg ? (
         <Modal visible={orgOpen} transparent animationType="slide" onRequestClose={() => setOrgOpen(false)}>
           <Pressable style={styles.backdrop} onPress={() => setOrgOpen(false)}>
             <View style={styles.sheet}>
-              <Text style={styles.sheetTitle}>Operar como organización</Text>
+              <Text style={styles.sheetTitle}>{isSuper ? 'Operar como organización' : 'Cambiar organización'}</Text>
               <ScrollView>
-                {orgs.map((o) => (
+                {switchable.map((o) => (
                   <Pressable
                     key={o.id}
-                    style={styles.orgRow}
+                    style={[styles.orgRow, !isSuper && o.license.status === 'suspendida' && { opacity: 0.45 }]}
+                    disabled={!isSuper && o.license.status === 'suspendida'}
                     onPress={() => { setActiveOrgId(o.id); setOrgOpen(false); }}
                   >
                     <View style={{ flex: 1 }}>
                       <Text style={styles.orgRowName}>{o.name}</Text>
-                      <Text style={styles.orgRowMeta}>{o.type} · licencia {o.license.status}</Text>
+                      <Text style={styles.orgRowMeta}>{isSuper ? `${o.type} · licencia ${o.license.status}` : o.license.status === 'suspendida' ? 'Licencia suspendida' : o.type}</Text>
                     </View>
                     {o.id === orgId ? <Text style={styles.check}>✓</Text> : null}
                   </Pressable>

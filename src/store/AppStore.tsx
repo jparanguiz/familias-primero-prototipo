@@ -45,6 +45,8 @@ import {
   SEED_VERSIONS,
   SEED_ZONES,
 } from '@/domain/seed';
+import { ScheduledSession, conflictMessage, findScheduleConflicts } from '@/domain/scheduleConflicts';
+import { formatDate } from '@/domain/format';
 import { groupDisplayName, groupForNewStudent, groupOfTutor as findGroupOfTutor, syncGroups } from '@/domain/groups';
 import { LoadedState, PersistedState, SCHEMA_VERSION, migrateState } from '@/domain/migration';
 import {
@@ -61,6 +63,8 @@ import {
 import { isPhotoRetained, photoRetentionDeadline } from '@/domain/retention';
 
 const STORAGE_KEY = 'familias-primero/state/v4';
+
+export type InviteResult = (User & { existing?: boolean }) | { error: string };
 
 interface AppStoreValue {
   ready: boolean;
@@ -106,6 +110,8 @@ interface AppStoreValue {
   zonesInOrg: (orgId: string) => Zone[];
   /** Usuarios de una organización. */
   usersInOrg: (orgId: string) => User[];
+  /** Organizaciones del usuario con licencia activa. */
+  activeOrgIdsOf: (userId: string) => string[];
 
   zonesInVersion: (versionId: string) => Zone[];
   visibleZonesInVersion: (userId: string | null, role: string | null, versionId: string) => Zone[];
@@ -119,7 +125,11 @@ interface AppStoreValue {
   // Usuarios y autenticación
   getUserByEmail: (email: string) => User | undefined;
   /** El superusuario habilita un correo con un rol (queda 'invitado'). */
-  inviteUser: (orgId: string | null, email: string, role: StaffRole) => User | { error: string };
+  /**
+   * Habilita un correo con un rol. Si el correo ya es de un tutor de otra organización y se invita
+   * como tutor, se le agrega la membresía (un solo usuario, correo y clave): `existing` = true.
+   */
+  inviteUser: (orgId: string | null, email: string, role: StaffRole) => InviteResult;
   /** Cambia el rol de un usuario (superusuario). */
   changeUserRole: (userId: string, role: StaffRole) => void;
   /** Cambia el correo de un usuario (valida que no esté en uso). */
@@ -129,7 +139,8 @@ interface AppStoreValue {
   /** Cambia la selfie de un usuario. */
   setUserSelfie: (userId: string, selfiePhotoId: string) => void;
   /** Quita un usuario del equipo (y sus asignaciones de zona). */
-  removeUser: (userId: string) => void;
+  /** Quita al usuario del equipo. Con `orgId`, si pertenece a más organizaciones solo se quita de esa. */
+  removeUser: (userId: string, orgId?: string) => void;
   /** Reenvía la invitación (simbólico en la demo: deja al usuario como 'invitado'). */
   resendInvite: (userId: string) => void;
   /** Primer ingreso: la persona completa su enrolamiento. */
@@ -163,10 +174,15 @@ interface AppStoreValue {
   setSessionCancelled: (sessionId: string, cancelled: boolean) => void;
   /** Plazo de cierre de asistencia de la organización (días hábiles). Recalcula las sesiones abiertas. */
   setCloseBusinessDays: (orgId: string, days: number) => void;
-  assignStaff: (tramoId: string, userId: string) => void;
+  /**
+   * Asigna al tramo. A un tutor se le revisan las sesiones de todas sus zonas (en todas sus
+   * organizaciones): si chocan en fecha y horario, no se asigna y `error` explica el choque.
+   * `assumedTramoIds` = tramos que se están asignando en la misma operación.
+   */
+  assignStaff: (tramoId: string, userId: string, assumedTramoIds?: string[]) => { ok: true } | { error: string };
   unassignStaff: (tramoId: string, userId: string) => void;
   /** Copia al tramo los tutores y coordinadores del tramo anterior de la misma zona. Devuelve cuántos agregó. */
-  copyStaffFromPreviousTramo: (tramoId: string) => number;
+  copyStaffFromPreviousTramo: (tramoId: string) => { copied: number; blocked: string[] };
   logZoneContact: (zoneId: string, reason: string, byUserId?: string) => void;
 
   // Onboarding
@@ -455,7 +471,14 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     [state.versions]
   );
   const zonesInOrg = useCallback((orgId: string) => state.zones.filter((z) => z.orgId === orgId), [state.zones]);
-  const usersInOrg = useCallback((orgId: string) => state.users.filter((u) => u.orgId === orgId), [state.users]);
+  const usersInOrg = useCallback((orgId: string) => state.users.filter((u) => u.orgIds.includes(orgId)), [state.users]);
+  const activeOrgIdsOf = useCallback(
+    (userId: string) => {
+      const u = state.users.find((x) => x.id === userId);
+      return (u?.orgIds ?? []).filter((id) => state.orgs.find((o) => o.id === id)?.license.status !== 'suspendida');
+    },
+    [state.users, state.orgs]
+  );
 
   const zonesInVersion = useCallback(
     (versionId: string) => {
@@ -549,10 +572,20 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const inviteUser: AppStoreValue['inviteUser'] = useCallback(
     (orgId, email, role) => {
       const e = email.trim().toLowerCase();
-      if (state.users.some((u) => u.email.trim().toLowerCase() === e)) {
+      const existing = state.users.find((u) => u.email.trim().toLowerCase() === e);
+      if (existing) {
+        // Un tutor que ya existe en otra organización: se le suma esta (un solo usuario).
+        if (orgId && existing.role === 'tutor' && role === 'tutor') {
+          if (existing.orgIds.includes(orgId)) return { error: 'Este correo ya pertenece a tu organización.' };
+          setState((prev) => ({
+            ...prev,
+            users: prev.users.map((u) => (u.id === existing.id ? { ...u, orgIds: [...u.orgIds, orgId] } : u)),
+          }));
+          return { ...existing, orgIds: [...existing.orgIds, orgId], existing: true };
+        }
         return { error: 'Ya existe un usuario con ese correo.' };
       }
-      const user: User = { id: uid('u'), orgId, name: '', role, email: email.trim(), status: 'invitado' };
+      const user: User = { id: uid('u'), orgIds: orgId ? [orgId] : [], name: '', role, email: email.trim(), status: 'invitado' };
       setState((prev) => ({ ...prev, users: [...prev.users, user] }));
       return user;
     },
@@ -595,12 +628,24 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const removeUser = useCallback((userId: string) => {
-    setStateG((prev) => ({
-      ...prev,
-      users: prev.users.filter((u) => u.id !== userId),
-      staffAssignments: prev.staffAssignments.filter((a) => a.userId !== userId),
-    }));
+  const removeUser = useCallback((userId: string, orgId?: string) => {
+    setStateG((prev) => {
+      const u = prev.users.find((x) => x.id === userId);
+      if (u && orgId && u.orgIds.length > 1 && u.orgIds.includes(orgId)) {
+        // Pertenece a otras organizaciones: solo se quita de esta y de sus tramos.
+        const orgVersionIds = new Set(prev.versions.filter((v) => v.orgId === orgId).map((v) => v.id));
+        return {
+          ...prev,
+          users: prev.users.map((x) => (x.id === userId ? { ...x, orgIds: x.orgIds.filter((id) => id !== orgId) } : x)),
+          staffAssignments: prev.staffAssignments.filter((a) => !(a.userId === userId && orgVersionIds.has(a.versionId))),
+        };
+      }
+      return {
+        ...prev,
+        users: prev.users.filter((x) => x.id !== userId),
+        staffAssignments: prev.staffAssignments.filter((a) => a.userId !== userId),
+      };
+    });
   }, []);
 
   const resendInvite = useCallback((userId: string) => {
@@ -761,20 +806,62 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const assignStaff = useCallback((tramoId: string, userId: string) => {
-    setStateG((prev) => {
-      const t = prev.tramos.find((x) => x.id === tramoId);
-      if (!t) return prev;
-      if (prev.staffAssignments.some((a) => a.tramoId === tramoId && a.userId === userId)) return prev;
-      return {
-        ...prev,
-        staffAssignments: [
-          ...prev.staffAssignments,
-          { id: uid('sa'), userId, tramoId, versionId: t.versionId, zoneId: t.zoneId },
-        ],
-      };
-    });
-  }, []);
+  /** Sesiones (con su organización) de los tramos dados, para revisar choques de horario. */
+  const scheduledOf = useCallback(
+    (tramoIds: Set<string>): ScheduledSession[] =>
+      state.sessions
+        .filter((x) => tramoIds.has(x.tramoId))
+        .map((x) => ({
+          id: x.id,
+          date: x.date,
+          startTime: x.startTime,
+          endTime: x.endTime,
+          cancelled: x.cancelled,
+          orgId: state.versions.find((v) => v.id === x.versionId)?.orgId ?? '',
+          zoneId: x.zoneId,
+        })),
+    [state.sessions, state.versions]
+  );
+
+  /** Mensaje de choque entre el tramo y las demás asignaciones del tutor (todas sus organizaciones), o null. */
+  const conflictFor = useCallback(
+    (userId: string, tramoId: string, assumedTramoIds: string[] = []): string | null => {
+      const user = state.users.find((u) => u.id === userId);
+      const tramo = state.tramos.find((t) => t.id === tramoId);
+      if (!user || user.role !== 'tutor' || !tramo) return null;
+      const others = new Set([
+        ...state.staffAssignments.filter((a) => a.userId === userId).map((a) => a.tramoId),
+        ...assumedTramoIds,
+      ]);
+      others.delete(tramoId);
+      const candidateOrg = state.versions.find((v) => v.id === tramo.versionId)?.orgId ?? '';
+      const conflicts = findScheduleConflicts(scheduledOf(new Set([tramoId])), scheduledOf(others), candidateOrg);
+      if (conflicts.length === 0) return null;
+      return conflictMessage(conflicts, (zid) => state.zones.find((z) => z.id === zid)?.name ?? zid, formatDate);
+    },
+    [state.users, state.tramos, state.staffAssignments, state.versions, state.zones, scheduledOf]
+  );
+
+  const assignStaff: AppStoreValue['assignStaff'] = useCallback(
+    (tramoId, userId, assumedTramoIds = []) => {
+      const t = state.tramos.find((x) => x.id === tramoId);
+      if (!t) return { error: 'No se encontró el tramo.' };
+      const conflict = conflictFor(userId, tramoId, assumedTramoIds);
+      if (conflict) return { error: conflict };
+      setStateG((prev) => {
+        if (prev.staffAssignments.some((a) => a.tramoId === tramoId && a.userId === userId)) return prev;
+        return {
+          ...prev,
+          staffAssignments: [
+            ...prev.staffAssignments,
+            { id: uid('sa'), userId, tramoId, versionId: t.versionId, zoneId: t.zoneId },
+          ],
+        };
+      });
+      return { ok: true };
+    },
+    [state.tramos, conflictFor]
+  );
 
   const unassignStaff = useCallback((tramoId: string, userId: string) => {
     setStateG((prev) => ({
@@ -783,28 +870,35 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const copyStaffFromPreviousTramo = useCallback(
-    (tramoId: string): number => {
+  const copyStaffFromPreviousTramo: AppStoreValue['copyStaffFromPreviousTramo'] = useCallback(
+    (tramoId) => {
+      const none = { copied: 0, blocked: [] as string[] };
       const t = state.tramos.find((x) => x.id === tramoId);
-      if (!t) return 0;
+      if (!t) return none;
       const previous = state.tramos
         .filter((x) => x.versionId === t.versionId && x.zoneId === t.zoneId && x.endDate < t.startDate)
         .sort((a, b) => b.endDate.localeCompare(a.endDate))[0];
-      if (!previous) return 0;
-      const toCopy = state.staffAssignments.filter(
+      if (!previous) return none;
+      const candidates = state.staffAssignments.filter(
         (a) => a.tramoId === previous.id && !state.staffAssignments.some((b) => b.tramoId === tramoId && b.userId === a.userId)
       );
-      if (toCopy.length === 0) return 0;
-      setStateG((prev) => ({
-        ...prev,
-        staffAssignments: [
-          ...prev.staffAssignments,
-          ...toCopy.map((a) => ({ id: uid('sa'), userId: a.userId, tramoId, versionId: t.versionId, zoneId: t.zoneId })),
-        ],
-      }));
-      return toCopy.length;
+      // Cada tutor pasa por la revisión de cruces; los que chocan se omiten.
+      const toCopy = candidates.filter((a) => !conflictFor(a.userId, tramoId));
+      const blocked = candidates
+        .filter((a) => !toCopy.includes(a))
+        .map((a) => state.users.find((u) => u.id === a.userId)?.name || state.users.find((u) => u.id === a.userId)?.email || a.userId);
+      if (toCopy.length > 0) {
+        setStateG((prev) => ({
+          ...prev,
+          staffAssignments: [
+            ...prev.staffAssignments,
+            ...toCopy.map((a) => ({ id: uid('sa'), userId: a.userId, tramoId, versionId: t.versionId, zoneId: t.zoneId })),
+          ],
+        }));
+      }
+      return { copied: toCopy.length, blocked };
     },
-    [state.tramos, state.staffAssignments]
+    [state.tramos, state.staffAssignments, state.users, conflictFor]
   );
 
   const logZoneContact = useCallback((zoneId: string, reason: string, byUserId?: string) => {
@@ -959,6 +1053,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       findVersion,
       zonesInOrg,
       usersInOrg,
+      activeOrgIdsOf,
       zonesInVersion,
       visibleZonesInVersion,
       listStudents,
@@ -1018,6 +1113,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       findVersion,
       zonesInOrg,
       usersInOrg,
+      activeOrgIdsOf,
       zonesInVersion,
       visibleZonesInVersion,
       listStudents,

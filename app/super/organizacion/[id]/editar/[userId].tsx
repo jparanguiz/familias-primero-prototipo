@@ -169,7 +169,7 @@ export default function EditarUsuario() {
       <Pressable
         style={styles.actionRow}
         onPress={() => confirmAction(`¿Quitar a ${user.name || user.email} de ${org?.name ?? 'la organización'}?`, () => {
-          removeUser(user.id);
+          removeUser(user.id, orgId);
           router.back();
         })}
       >

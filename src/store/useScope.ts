@@ -5,17 +5,23 @@ import { AttendanceRecord, Student } from '@/domain/types';
 /**
  * Organización en la que opera el usuario actual.
  * - superusuario → la organización activa que eligió (session.activeOrgId)
- * - staff (admin/coordinador/tutor) → la organización de su usuario
+ * - staff (admin/coordinador/tutor) → la organización activa de su usuario (un tutor puede
+ *   tener varias; elige con "Cambiar organización"; solo cuentan las de licencia activa)
  * - apoderado → la organización activa de la sesión (precargada por QR o selección)
  */
 export function useActiveOrgId(): string | null {
   const { session } = useSession();
-  const { getUser } = useAppStore();
+  const { getUser, activeOrgIdsOf } = useAppStore();
   if (!session) return null;
   if (session.role === 'superusuario') return session.activeOrgId;
   if (session.userId) {
     const u = getUser(session.userId);
-    if (u?.orgId) return u.orgId;
+    if (u && u.orgIds.length > 0) {
+      // Organización activa elegida (si sigue siendo suya y su licencia está activa); si no, la primera activa.
+      const active = activeOrgIdsOf(u.id);
+      if (session.activeOrgId && active.includes(session.activeOrgId)) return session.activeOrgId;
+      return active[0] ?? u.orgIds[0];
+    }
   }
   return session.activeOrgId;
 }
