@@ -61,20 +61,20 @@ Rama: `grupos-por-tutor`. Depende de A.
 
 Rama: `tutor-varias-organizaciones`. Depende de A (sesiones) y B.
 
-- [ ] C1. Usuarios con varias organizaciones
-  - [ ] C1.1 `types.ts`: `User.orgId` → `orgIds`. Migración v6 → v7. Actualizar todos los usos de `.orgId` de usuario (`login`, `enroll`, `useScope`, pantallas de organización, `VersionPicker`). _R4.1_
-  - [ ] C1.2 `inviteUser`: si el correo existe como tutor, agregar la membresía; si existe con otro rol o ya es miembro, rechazar con mensaje claro; sin exponer datos de la otra organización. Aplicar igual en carga masiva (`bulkImport.ts`) y en `crear-usuario.tsx`. _R4.2, R4.7_
-  - [ ] C1.3 `SessionStore` y `useActiveOrgId`: organización activa también para el tutor con varias; `RoleHeader` ofrece "Cambiar organización" solo con organizaciones de licencia activa. _R4.3, D4_
-  - [ ] C1.4 `login.tsx`: entrar si queda al menos una organización activa; si todas están suspendidas, el mensaje actual. _D4_
-- [ ] C2. Cruces de horario
-  - [ ] C2.1 Crear `src/domain/scheduleConflicts.ts` con `findScheduleConflicts`. _R4.4–R4.6, D5_
-  - [ ] C2.2 Verificar con un script: mismo horario, traslape parcial, tope exacto, mañana vs. tarde, sesión cancelada, otra organización (sin datos de la otra). _R4.5, R4.6_
-  - [ ] C2.3 Store: `checkTutorConflicts` reúne las sesiones del tutor de todas las organizaciones; `assignStaff` devuelve `{ ok } | { conflict }`. _R4.4_
-  - [ ] C2.4 Pantallas `coordinador/tutores.tsx` y `admin/usuarios.tsx`: bloquear y explicar el choque; con otra organización solo "choque de horario" y la fecha. _R4.5_
-- [ ] C3. Datos de ejemplo, documentación y entrega
-  - [ ] C3.1 `seed.ts`: un tutor con zonas en dos organizaciones (una mañana y otra tarde) para mostrar el caso permitido. _R4.6_
-  - [ ] C3.2 README: fila nueva en "Qué está simulado (y dónde reemplazarlo)" para el cruce de horarios entre organizaciones. _D5_
-  - [ ] C3.3 Manual de usuario; `tsc`, `expo export`, PR "Tutor en varias organizaciones", merge, deploy en verde, revisión del sitio. Reportar.
+- [x] C1. Usuarios con varias organizaciones
+  - [x] C1.1 `types.ts`: `User.orgId` → `orgIds`. Migración v6 → v7. Actualizar todos los usos de `.orgId` de usuario (`login`, `enroll`, `useScope`, pantallas de organización, `VersionPicker`). _R4.1_
+  - [x] C1.2 `inviteUser`: si el correo existe como tutor, agregar la membresía; si existe con otro rol o ya es miembro, rechazar con mensaje claro; sin exponer datos de la otra organización. Aplicar igual en carga masiva (`bulkImport.ts`) y en `crear-usuario.tsx`. _R4.2, R4.7_
+  - [x] C1.3 `SessionStore` y `useActiveOrgId`: organización activa también para el tutor con varias; `RoleHeader` ofrece "Cambiar organización" solo con organizaciones de licencia activa. _R4.3, D4_
+  - [x] C1.4 `login.tsx`: entrar si queda al menos una organización activa; si todas están suspendidas, el mensaje actual. _D4_
+- [x] C2. Cruces de horario
+  - [x] C2.1 Crear `src/domain/scheduleConflicts.ts` con `findScheduleConflicts`. _R4.4–R4.6, D5_
+  - [x] C2.2 Verificar con un script: mismo horario, traslape parcial, tope exacto, mañana vs. tarde, sesión cancelada, otra organización (sin datos de la otra). _R4.5, R4.6_
+  - [x] C2.3 Store: `checkTutorConflicts` reúne las sesiones del tutor de todas las organizaciones; `assignStaff` devuelve `{ ok } | { conflict }`. _R4.4_
+  - [x] C2.4 Pantallas `coordinador/tutores.tsx` y `admin/usuarios.tsx`: bloquear y explicar el choque; con otra organización solo "choque de horario" y la fecha. _R4.5_
+- [x] C3. Datos de ejemplo, documentación y entrega
+  - [x] C3.1 `seed.ts`: un tutor con zonas en dos organizaciones (una mañana y otra tarde) para mostrar el caso permitido. _R4.6_
+  - [x] C3.2 README: fila nueva en "Qué está simulado (y dónde reemplazarlo)" para el cruce de horarios entre organizaciones. _D5_
+  - [x] C3.3 Manual de usuario; `tsc`, `expo export`, PR "Tutor en varias organizaciones", merge, deploy en verde, revisión del sitio. Reportar.
 
 ## Fase D — Inicio del tutor con la sesión del día (R5)
 

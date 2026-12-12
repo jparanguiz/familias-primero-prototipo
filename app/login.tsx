@@ -13,7 +13,7 @@ import { colors, fonts, fontSize, radius, spacing } from '@/theme';
 
 export default function Login() {
   const router = useRouter();
-  const { getUserByEmail, getOrg } = useAppStore();
+  const { getUserByEmail, activeOrgIdsOf } = useAppStore();
   const { signIn } = useSession();
 
   const [email, setEmail] = useState('');
@@ -41,14 +41,13 @@ export default function Login() {
       return;
     }
     // Bloqueo por licencia suspendida (el superusuario no tiene organización).
-    if (user.role !== 'superusuario' && user.orgId) {
-      const org = getOrg(user.orgId);
-      if (org && org.license.status === 'suspendida') {
-        setError('La licencia de tu organización está suspendida. Contacta a la Fundación Familias Primero.');
-        return;
-      }
+    // La suspensión aplica por organización: se entra mientras quede alguna con licencia activa.
+    const activeOrgs = user.role === 'superusuario' ? [] : activeOrgIdsOf(user.id);
+    if (user.role !== 'superusuario' && user.orgIds.length > 0 && activeOrgs.length === 0) {
+      setError('La licencia de tu organización está suspendida. Contacta a la Fundación Familias Primero.');
+      return;
     }
-    signIn({ role: user.role, userId: user.id, activeOrgId: user.orgId });
+    signIn({ role: user.role, userId: user.id, activeOrgId: activeOrgs[0] ?? null });
     router.replace('/');
   };
 

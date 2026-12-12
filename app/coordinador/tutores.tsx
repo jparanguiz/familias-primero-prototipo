@@ -49,14 +49,17 @@ export default function CoordinadorTutores() {
     sublabel: tramoLabel(t),
   });
 
-  const createAndAssign = (tramoId: string, mail: string): string | null => {
+  /** Invita (o suma a la organización) al tutor y lo asigna al tramo. `error` ≠ null si algo falló. */
+  const createAndAssign = (tramoId: string, mail: string): { error: string | null; existing: boolean } => {
     const t = openTramos.find((x) => x.id === tramoId);
-    if (!orgId || !t) return 'Elige un tramo de tus zonas que aún no haya iniciado.';
-    if (!isValidEmail(mail)) return 'Ingresa un correo válido.';
+    if (!orgId || !t) return { error: 'Elige un tramo de tus zonas que aún no haya iniciado.', existing: false };
+    if (!isValidEmail(mail)) return { error: 'Ingresa un correo válido.', existing: false };
     const res = inviteUser(orgId, mail.trim(), 'tutor');
-    if ('error' in res) return res.error;
-    assignStaff(t.id, res.id);
-    return null;
+    if ('error' in res) return { error: res.error, existing: false };
+    const assigned = assignStaff(t.id, res.id);
+    // Choque de horario con otra zona del tutor (en cualquiera de sus organizaciones): no se asigna.
+    if ('error' in assigned) return { error: `${assigned.error} La invitación quedó enviada, sin asignación.`, existing: Boolean(res.existing) };
+    return { error: null, existing: Boolean(res.existing) };
   };
 
   const openCreate = (tramoId: string | null) => {
@@ -71,12 +74,12 @@ export default function CoordinadorTutores() {
   };
   const handleCreate = () => {
     if (!tramoForNew) return setMsg({ tone: 'error', text: 'Elige una zona y tramo que aún no haya iniciado.' });
-    const err = createAndAssign(tramoForNew, email);
+    const { error: err, existing: existingAccount } = createAndAssign(tramoForNew, email);
     if (err) return setMsg({ tone: 'error', text: err });
     const t = openTramos.find((x) => x.id === tramoForNew)!;
     setMsg({
       tone: 'success',
-      text: `Invitación enviada a ${email.trim()} y tutor asignado a ${getZone(t.zoneId)?.name} (${tramoLabel(t)}). Completa su registro en su primer ingreso.`,
+      text: `${existingAccount ? `Este correo ya tiene cuenta: se agregó a tu organización (${email.trim()})` : `Invitación enviada a ${email.trim()}`} y tutor asignado a ${getZone(t.zoneId)?.name} (${tramoLabel(t)}). Completa su registro en su primer ingreso.`,
     });
     setEmail('');
     setShowCreate(false);
@@ -113,12 +116,17 @@ export default function CoordinadorTutores() {
           tutors={tutors}
           assignedTo={assignedTo}
           defaultOpen={myZones.length === 1}
-          onAssign={(tramoId, userId) => assignStaff(tramoId, userId)}
+          onAssign={(tramoId, userId) => {
+            const res = assignStaff(tramoId, userId);
+            setMsg('error' in res ? { tone: 'error', text: res.error } : null);
+          }}
           onRemove={(tramoId, userId) => unassignStaff(tramoId, userId)}
           onRequestCreate={openCreate}
           onCopy={(tramoId) => {
-            const n = copyStaffFromPreviousTramo(tramoId);
-            setMsg({ tone: n > 0 ? 'success' : 'error', text: n > 0 ? `Se copiaron ${n} tutor${n === 1 ? '' : 'es'} del tramo anterior.` : 'No hay tutores nuevos para copiar del tramo anterior.' });
+            const { copied, blocked } = copyStaffFromPreviousTramo(tramoId);
+            const base = copied > 0 ? `Se copiaron ${copied} tutor${copied === 1 ? '' : 'es'} del tramo anterior.` : 'No hay tutores nuevos para copiar del tramo anterior.';
+            const skipped = blocked.length > 0 ? ` No se copió a ${blocked.join(', ')} por choque de horario.` : '';
+            setMsg({ tone: copied > 0 && blocked.length === 0 ? 'success' : 'error', text: base + skipped });
           }}
         />
       ))}

@@ -27,12 +27,13 @@ import {
  * Migración del estado guardado en el navegador. Cada paso sube `schemaVersion`
  * y es idempotente: si el estado ya está en la versión actual, no cambia nada.
  *
+ *  v6 → v7: User.orgId → User.orgIds (un usuario puede pertenecer a varias organizaciones).
  *  v5 → v6: grupos por tutor (D3): un grupo por tutor asignado a cada zona y versión;
  *           los niños y la asistencia reciben groupId.
  *  v4 → v5: ZoneAssignment (un rango por zona y versión) → Tramo + sesiones;
  *           StaffAssignment pasa a ser por tramo; la asistencia recibe tramoId / sessionId.
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export interface PersistedState {
   schemaVersion: number;
@@ -67,9 +68,26 @@ const closeDaysOf = (orgs: Organization[], versions: ProgramVersion[], versionId
 };
 
 export function migrateState(raw: LoadedState, seedTramos: Tramo[] = []): PersistedState {
+  const v6 = migrateToV6(raw, seedTramos);
+  if ((raw.schemaVersion ?? 4) < 7 || v6.users.some((u) => !Array.isArray((u as { orgIds?: string[] }).orgIds))) return toV7(v6);
+  return { ...v6, schemaVersion: SCHEMA_VERSION };
+}
+
+/** v6 → v7: cada usuario pasa de una organización a una lista de organizaciones. */
+function toV7(st: PersistedState): PersistedState {
+  const users = st.users.map((u) => {
+    const legacy = u as User & { orgId?: string | null };
+    if (Array.isArray(legacy.orgIds)) return u;
+    const { orgId, ...rest } = legacy;
+    return { ...rest, orgIds: orgId ? [orgId] : [] } as User;
+  });
+  return { ...st, users, schemaVersion: SCHEMA_VERSION };
+}
+
+function migrateToV6(raw: LoadedState, seedTramos: Tramo[] = []): PersistedState {
   const v5 = (raw.schemaVersion ?? 4) < 5 || !raw.tramos || !raw.sessions || !raw.staffAssignments ? toV5(raw, seedTramos) : (raw as unknown as PersistedV5);
   if ((v5.schemaVersion ?? 5) < 6 || !v5.groups) return toV6(v5);
-  return { ...v5, groups: v5.groups, schemaVersion: SCHEMA_VERSION };
+  return { ...v5, groups: v5.groups, schemaVersion: v5.schemaVersion ?? 6 };
 }
 
 /** v5 → v6: crea los grupos con las reglas D3 y asigna groupId a niños y registros. */
@@ -90,7 +108,7 @@ function toV6(st: PersistedV5): PersistedState {
     const gid = r.entries.map((e) => groupOfStudent.get(e.studentId)).find(Boolean);
     return gid ? { ...r, groupId: gid } : r;
   });
-  return { ...st, schemaVersion: SCHEMA_VERSION, groups: slice.groups, students: slice.students, attendance };
+  return { ...st, schemaVersion: 6, groups: slice.groups, students: slice.students, attendance };
 }
 
 function toV5(raw: LoadedState, seedTramos: Tramo[]): PersistedV5 {

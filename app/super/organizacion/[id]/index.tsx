@@ -50,7 +50,7 @@ export default function OrganizacionDetalle() {
 
   const enterAs = (u: User) => {
     setMenuUser(null);
-    impersonate({ role: u.role, userId: u.id, activeOrgId: u.orgId });
+    impersonate({ role: u.role, userId: u.id, activeOrgId: orgId });
     router.replace('/');
   };
 

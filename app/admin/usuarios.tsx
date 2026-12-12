@@ -36,21 +36,30 @@ export default function AdminUsuarios() {
   const [versionId, setVersionId] = useState<string | null>(versions[0]?.id ?? null);
   const [role, setRole] = useState<StaffRole>('tutor');
   const [email, setEmail] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsgText] = useState<string | null>(null);
+  const [msgError, setMsgError] = useState(false);
+  const setMsg = (text: string, error = false) => {
+    setMsgText(text);
+    setMsgError(error);
+  };
 
   const canCreate = isValidEmail(email);
   const handleCreate = () => {
     if (!canCreate) {
-      setMsg('Ingresa un correo válido.');
+      setMsg('Ingresa un correo válido.', true);
       return;
     }
     if (!orgId) return;
     const res = inviteUser(orgId, email.trim(), role);
     if ('error' in res) {
-      setMsg(res.error);
+      setMsg(res.error, true);
       return;
     }
-    setMsg(`Invitación enviada a ${res.email}. La persona completa su registro en su primer ingreso.`);
+    setMsg(
+      res.existing
+        ? `Este correo ya tiene cuenta. Se agregó a tu organización: ${res.email} podrá cambiar entre organizaciones con el mismo correo y clave.`
+        : `Invitación enviada a ${res.email}. La persona completa su registro en su primer ingreso.`
+    );
     setEmail('');
   };
 
@@ -60,16 +69,24 @@ export default function AdminUsuarios() {
       if (!file) return;
       if (!orgId) return;
       let created = 0;
+      let reused = 0;
       file.rows.forEach((row) => {
         const mail = pick(row, 'email', 'correo');
         const r = normalizeRole(pick(row, 'rol', 'role'));
         if (!mail || !r || !isValidEmail(mail)) return;
         const res = inviteUser(orgId, mail, r);
-        if (!('error' in res)) created += 1;
+        if (!('error' in res)) {
+          if (res.existing) reused += 1;
+          else created += 1;
+        }
       });
-      setMsg(`Carga masiva: ${created} invitaciones enviadas desde ${file.name}.`);
+      setMsg(
+        `Carga masiva: ${created} invitaciones enviadas` +
+          (reused > 0 ? ` y ${reused} correos que ya tenían cuenta se agregaron a tu organización` : '') +
+          ` desde ${file.name}.`
+      );
     } catch {
-      setMsg('No se pudo leer el archivo. Revisa el formato.');
+      setMsg('No se pudo leer el archivo. Revisa el formato.', true);
     }
   };
 
@@ -88,7 +105,15 @@ export default function AdminUsuarios() {
   const setUserTramos = (userId: string, next: string[]) => {
     const current = assignedTramoIds(userId);
     current.filter((t) => !next.includes(t)).forEach((t) => unassignStaff(t, userId));
-    next.filter((t) => !current.includes(t)).forEach((t) => assignStaff(t, userId));
+    // Cada tramo nuevo pasa por la revisión de cruces de horario; los que chocan no se asignan.
+    const added: string[] = [];
+    next
+      .filter((t) => !current.includes(t))
+      .forEach((t) => {
+        const res = assignStaff(t, userId, added);
+        if ('error' in res) setMsg(res.error, true);
+        else added.push(t);
+      });
   };
   return (
     <Screen>
@@ -102,7 +127,7 @@ export default function AdminUsuarios() {
         options={versions.map((v) => ({ value: v.id, label: versionLabel(v) }))}
       />
 
-      {msg ? <Banner tone="success" text={msg} /> : null}
+      {msg ? <Banner tone={msgError ? 'error' : 'success'} text={msg} /> : null}
 
       {tramosOfVersion.length === 0 && versionId ? (
         <Banner tone="warning" text="Esta versión no tiene zonas aún. Agrégalas en 'Zonas'." />

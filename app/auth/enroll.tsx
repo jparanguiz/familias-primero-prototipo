@@ -26,7 +26,7 @@ const STEP_TITLE: Record<Step, string> = {
 export default function Enroll() {
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string }>();
-  const { getUserByEmail, completeEnrollment } = useAppStore();
+  const { getUserByEmail, completeEnrollment, activeOrgIdsOf } = useAppStore();
   const { signIn } = useSession();
   const [permission, requestPermission] = useCameraPermissions();
 
@@ -105,7 +105,7 @@ export default function Enroll() {
       passwordHash: hashPassword(pwd),
       selfiePhotoId: selfieId,
     });
-    signIn({ role: invitedUser.role, userId: invitedUser.id, activeOrgId: invitedUser.orgId });
+    signIn({ role: invitedUser.role, userId: invitedUser.id, activeOrgId: activeOrgIdsOf(invitedUser.id)[0] ?? invitedUser.orgIds[0] ?? null });
     router.replace('/');
   };
 

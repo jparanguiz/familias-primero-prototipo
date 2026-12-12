@@ -55,8 +55,11 @@ export interface User {
   id: string;
   name: string;
   role: StaffRole;
-  /** Organización a la que pertenece. El superusuario no está atado a una (null). */
-  orgId: string | null;
+  /**
+   * Organizaciones a las que pertenece. Un tutor puede estar en varias (un solo correo y
+   * una sola clave). El superusuario no está atado a ninguna ([]).
+   */
+  orgIds: string[];
   /** Correo: es la identidad de login. */
   email: string;
   /**
