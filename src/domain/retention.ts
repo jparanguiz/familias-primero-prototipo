@@ -1,4 +1,5 @@
-import { ProgramVersion, ZoneAssignment } from './types';
+import { ProgramVersion, Tramo } from './types';
+import { localDayKey } from './tramos';
 
 /**
  * Conservación de la foto grupal: hasta UN MES después de la fecha de fin de la
@@ -37,14 +38,15 @@ export function suggestedEndDate(startIso: string): string {
 
 /**
  * Fecha límite de conservación de una foto tomada en `takenAt`.
- * Es el fin de la zona-versión + el plazo de retención; nunca anterior a la toma.
+ * Es el fin del tramo al que pertenece el registro + el plazo de retención;
+ * nunca anterior a la toma.
  */
 export function photoRetentionDeadline(
   takenAtIso: string,
-  assignment?: ZoneAssignment
+  tramo?: Pick<Tramo, 'endDate'>
 ): string {
-  const base = assignment
-    ? addMonths(new Date(assignment.endDate), RETENTION_MONTHS_AFTER_PROGRAM)
+  const base = tramo
+    ? addMonths(new Date(`${tramo.endDate.slice(0, 10)}T23:59:59`), RETENTION_MONTHS_AFTER_PROGRAM)
     : addMonths(new Date(takenAtIso), 2);
   const takenAt = new Date(takenAtIso);
   const deadline = base.getTime() >= takenAt.getTime() ? base : takenAt;
@@ -74,10 +76,10 @@ export function versionLabel(v: ProgramVersion): string {
  */
 export function enrollableVersions(
   versions: ProgramVersion[],
-  assignments: ZoneAssignment[],
+  assignments: Pick<Tramo, 'versionId' | 'startDate' | 'endDate'>[],
   now: Date = new Date()
 ): ProgramVersion[] {
-  const today = now.toISOString().slice(0, 10);
+  const today = localDayKey(now.toISOString());
   const info = versions.map((v) => {
     const mine = assignments.filter((a) => a.versionId === v.id);
     const start = mine.length ? mine.map((a) => a.startDate).sort()[0] : null;
@@ -94,10 +96,4 @@ export function enrollableVersions(
       return ka.localeCompare(kb);
     })
     .map((i) => i.v);
-}
-
-/** ¿La versión ya inició en esta zona? (hoy es igual o posterior a la fecha de inicio). */
-export function isZoneStarted(assignment: ZoneAssignment | undefined, now: Date = new Date()): boolean {
-  if (!assignment) return false;
-  return assignment.startDate.slice(0, 10) <= now.toISOString().slice(0, 10);
 }

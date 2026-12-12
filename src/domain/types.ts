@@ -35,6 +35,8 @@ export interface Organization {
   name: string;
   type: OrgType;
   license: License;
+  /** Días hábiles después de la sesión en que cierra la asistencia (por defecto 1). */
+  attendanceCloseBusinessDays?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,7 +115,10 @@ export interface ProgramVersion {
   year: number;
 }
 
-/** Participación de una zona en una versión, con sus fechas propias. */
+/**
+ * Modelo antiguo: un solo rango de fechas por zona y versión. Solo se usa para
+ * migrar datos guardados (ver migration.ts); ya no se escribe.
+ */
 export interface ZoneAssignment {
   id: string;
   versionId: string;
@@ -122,11 +127,46 @@ export interface ZoneAssignment {
   endDate: string; // ISO
 }
 
-/** Asignación de un usuario (tutor/coordinador) a una zona en una versión. */
-export interface StaffAssignment {
+/**
+ * Tramo: período en que una zona participa en una versión. Una zona puede tener
+ * varios tramos (fechas distintas) en la misma versión. Fechas 'YYYY-MM-DD' locales.
+ */
+export interface Tramo {
   id: string;
   versionId: string;
+  zoneId: string;
+  startDate: string;
+  endDate: string;
+  /** Horario base con el que se generaron las sesiones ('HH:MM'). */
+  baseStart: string;
+  baseEnd: string;
+}
+
+/** Un día hábil de un tramo en que se pasa asistencia, con su propio horario. */
+export interface ProgramSession {
+  id: string;
+  tramoId: string;
+  versionId: string;
+  zoneId: string;
+  date: string; // 'YYYY-MM-DD'
+  startTime: string; // 'HH:MM'
+  endTime: string; // 'HH:MM'
+  /** "Sin sesión" (feriado, suspensión). */
+  cancelled: boolean;
+  /**
+   * Fecha de cierre (ISO): fin del día hábil N después de la sesión. Hoy solo se
+   * calcula y se guarda; el bloqueo va en el spec asistencia-control-y-fotos.
+   */
+  closesAt: string;
+}
+
+/** Asignación de un usuario (tutor/coordinador) a un tramo de una zona. */
+export interface StaffAssignment {
+  id: string;
   userId: string;
+  tramoId: string;
+  /** Derivados del tramo; se conservan para consultar sin cruzar. */
+  versionId: string;
   zoneId: string;
 }
 
@@ -193,6 +233,9 @@ export interface AttendanceRecord {
   date: string;
   versionId: string;
   zoneId: string;
+  /** Tramo y sesión a los que pertenece el registro (los antiguos pueden no tenerlos). */
+  tramoId?: string;
+  sessionId?: string;
   entries: AttendanceEntry[];
   confirmedBy: string;
   confirmedAt: string;

@@ -10,6 +10,7 @@ import { useAppStore } from '@/store/AppStore';
 import { useActiveOrgId } from '@/store/useScope';
 import { User } from '@/domain/types';
 import { versionLabel } from '@/domain/retention';
+import { tramoLabel } from '@/domain/tramos';
 import { isValidEmail } from '@/domain/auth';
 import { downloadUsersTemplate, normalizeRole, pick, pickAndParse } from '@/domain/bulkImport';
 import { colors, fonts, fontSize, radius, spacing } from '@/theme';
@@ -21,7 +22,8 @@ export default function AdminUsuarios() {
     inviteUser,
     versionsInOrg,
     usersInOrg,
-    zonesInVersion,
+    tramos,
+    getZone,
     staffAssignments,
     assignStaff,
     unassignStaff,
@@ -71,21 +73,23 @@ export default function AdminUsuarios() {
     }
   };
 
-  const zonesOfVersion = versionId ? zonesInVersion(versionId) : [];
+  // La asignación es por tramo. Con una zona de varios tramos, cada tramo es una opción.
+  const tramosOfVersion = (versionId ? tramos.filter((t) => t.versionId === versionId) : []).sort(
+    (a, b) => (getZone(a.zoneId)?.name ?? '').localeCompare(getZone(b.zoneId)?.name ?? '', 'es') || a.startDate.localeCompare(b.startDate)
+  );
+  const tramoOptions = tramosOfVersion.map((t) => {
+    const zoneName = getZone(t.zoneId)?.name ?? t.zoneId;
+    const several = tramosOfVersion.filter((x) => x.zoneId === t.zoneId).length > 1;
+    return { value: t.id, label: zoneName, sublabel: several ? tramoLabel(t) : getZone(t.zoneId)?.kind };
+  });
   const staff = users.filter((u) => u.role !== 'admin');
-
-  const assignedZoneIds = (userId: string): string[] =>
-    staffAssignments
-      .filter((a) => a.versionId === versionId && a.userId === userId)
-      .map((a) => a.zoneId);
-
-  const setUserZones = (userId: string, next: string[]) => {
-    if (!versionId) return;
-    const current = assignedZoneIds(userId);
-    current.filter((z) => !next.includes(z)).forEach((z) => unassignStaff(versionId, userId, z));
-    next.filter((z) => !current.includes(z)).forEach((z) => assignStaff(versionId, userId, z));
+  const assignedTramoIds = (userId: string): string[] =>
+    staffAssignments.filter((a) => a.versionId === versionId && a.userId === userId).map((a) => a.tramoId);
+  const setUserTramos = (userId: string, next: string[]) => {
+    const current = assignedTramoIds(userId);
+    current.filter((t) => !next.includes(t)).forEach((t) => unassignStaff(t, userId));
+    next.filter((t) => !current.includes(t)).forEach((t) => assignStaff(t, userId));
   };
-
   return (
     <Screen>
       <ScreenHeader showBack backLabel="Inicio" title="Usuarios" subtitle="Equipo y asignación por versión" />
@@ -100,13 +104,13 @@ export default function AdminUsuarios() {
 
       {msg ? <Banner tone="success" text={msg} /> : null}
 
-      {zonesOfVersion.length === 0 && versionId ? (
+      {tramosOfVersion.length === 0 && versionId ? (
         <Banner tone="warning" text="Esta versión no tiene zonas aún. Agrégalas en 'Zonas'." />
       ) : null}
 
       <Text style={styles.sectionLabel}>Equipo y zonas asignadas</Text>
       {staff.map((u) => {
-        const assigned = assignedZoneIds(u.id);
+        const assigned = assignedTramoIds(u.id);
         return (
           <View key={u.id} style={styles.card}>
             <View style={styles.cardTop}>
@@ -120,12 +124,12 @@ export default function AdminUsuarios() {
               <Text style={styles.uRole}>{u.role === 'tutor' ? 'Tutor' : 'Coordinador'}</Text>
             </View>
             <Select
-              label="Zonas en esta versión"
+              label="Zonas y tramos en esta versión"
               placeholder="Sin zonas asignadas"
               multiple
               value={assigned}
-              onChange={(next) => setUserZones(u.id, next)}
-              options={zonesOfVersion.map((z) => ({ value: z.id, label: z.name, sublabel: z.kind }))}
+              onChange={(next) => setUserTramos(u.id, next)}
+              options={tramoOptions}
             />
           </View>
         );

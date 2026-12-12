@@ -9,7 +9,8 @@ import { Select } from '@/components/Select';
 import { useAppStore } from '@/store/AppStore';
 import { useActiveOrgId } from '@/store/useScope';
 import { versionLabel } from '@/domain/retention';
-import { formatDate, formatSignedAt } from '@/domain/format';
+import { formatSignedAt } from '@/domain/format';
+import { isTramoStarted, tramoLabel } from '@/domain/tramos';
 import { colors, fonts, fontSize, radius, spacing } from '@/theme';
 
 export default function AdminZonas() {
@@ -17,7 +18,8 @@ export default function AdminZonas() {
   const router = useRouter();
   const {
     getVersion,
-    getZoneAssignment,
+    tramosOf,
+    deleteTramo,
     zonesInVersion,
     versionsInOrg,
     detachZoneFromVersion,
@@ -41,7 +43,7 @@ export default function AdminZonas() {
     const doIt = () => { detachZoneFromVersion(versionId, zoneId); setMsg(`${zoneName} quitada de la versión.`); };
     if (Platform.OS === 'web') {
       // eslint-disable-next-line no-alert
-      if (window.confirm(`¿Quitar ${zoneName} de esta versión? Se quitarán también sus asignaciones de staff.`)) doIt();
+      if (window.confirm(`¿Quitar ${zoneName} de esta versión? Se quitarán también todos sus tramos, sesiones y asignaciones de equipo.`)) doIt();
       return;
     }
     Alert.alert('Quitar zona', `¿Quitar ${zoneName} de esta versión?`, [
@@ -50,6 +52,21 @@ export default function AdminZonas() {
     ]);
   };
 
+  const confirmDeleteTramo = (tramoId: string) => {
+    const doIt = () => {
+      const res = deleteTramo(tramoId);
+      setMsg('error' in res ? res.error : 'Tramo eliminado.');
+    };
+    if (Platform.OS === 'web') {
+      // eslint-disable-next-line no-alert
+      if (window.confirm('¿Eliminar este tramo? Se eliminan sus sesiones y las asignaciones de equipo de ese tramo.')) doIt();
+      return;
+    }
+    Alert.alert('Eliminar tramo', 'Se eliminan sus sesiones y las asignaciones de equipo de ese tramo.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Eliminar', style: 'destructive', onPress: doIt },
+    ]);
+  };
   return (
     <Screen
       footer={
@@ -79,7 +96,7 @@ export default function AdminZonas() {
             <Banner tone="neutral" text="Aún no hay zonas en esta versión. Usa 'Agregar zona'." />
           ) : (
             participating.map((z) => {
-              const a = getZoneAssignment(versionId!, z.id);
+              const zoneTramos = tramosOf(versionId!, z.id);
               return (
                 <View key={z.id} style={styles.card}>
                   <View style={styles.cardTop}>
@@ -89,7 +106,34 @@ export default function AdminZonas() {
                     </Pressable>
                   </View>
                   <Text style={styles.zMeta}>{z.kind} · {z.address}</Text>
-                  {a ? <Text style={styles.zDates}>Del {formatDate(a.startDate)} al {formatDate(a.endDate)}</Text> : null}
+                  <Text style={styles.tramosTitle}>{zoneTramos.length === 1 ? 'Tramo' : 'Tramos'} ({zoneTramos.length})</Text>
+                  {zoneTramos.map((t) => {
+                    const started = isTramoStarted(t);
+                    return (
+                      <View key={t.id} style={styles.tramoRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.zDates}>{tramoLabel(t)}</Text>
+                          <Text style={styles.zMeta}>{t.baseStart} – {t.baseEnd}{started ? ' · ya inició' : ''}</Text>
+                        </View>
+                        <Pressable onPress={() => router.push({ pathname: '/admin/zonas/sesiones', params: { tramoId: t.id } })} accessibilityRole="button">
+                          <Text style={styles.tramoLink}>Sesiones</Text>
+                        </Pressable>
+                        {!started ? (
+                          <>
+                            <Pressable onPress={() => router.push({ pathname: '/admin/zonas/tramo', params: { tramoId: t.id } })} accessibilityRole="button">
+                              <Text style={styles.tramoLink}>Editar</Text>
+                            </Pressable>
+                            <Pressable onPress={() => confirmDeleteTramo(t.id)} accessibilityRole="button">
+                              <Text style={[styles.tramoLink, { color: colors.red }]}>Eliminar</Text>
+                            </Pressable>
+                          </>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                  <Pressable onPress={() => router.push({ pathname: '/admin/zonas/tramo', params: { versionId: versionId!, zoneId: z.id } })} accessibilityRole="button">
+                    <Text style={styles.logLink}>+ Agregar tramo</Text>
+                  </Pressable>
                   <Text style={styles.zContact}>
                     Contacto: {z.contact.name} ({z.contact.role}) · {z.contact.phone} · {z.contact.email}
                   </Text>
@@ -128,6 +172,9 @@ const styles = StyleSheet.create({
   zTitle: { fontFamily: fonts.medium, fontSize: fontSize.body, color: colors.textPrimary },
   remove: { fontFamily: fonts.medium, fontSize: fontSize.small, color: colors.red },
   zMeta: { fontFamily: fonts.regular, fontSize: fontSize.caption, color: colors.textSecondary, marginTop: 2 },
+  tramosTitle: { fontFamily: fonts.medium, fontSize: 11, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: spacing.md },
+  tramoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm, marginTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.borderSoft },
+  tramoLink: { fontFamily: fonts.medium, fontSize: fontSize.caption, color: colors.primaryDark },
   zDates: { fontFamily: fonts.medium, fontSize: fontSize.caption, color: colors.blue, marginTop: spacing.xs },
   zContact: { fontFamily: fonts.regular, fontSize: fontSize.caption, color: colors.textSecondary, marginTop: spacing.xs },
   logLink: { fontFamily: fonts.medium, fontSize: fontSize.caption, color: colors.blue, marginTop: spacing.sm },

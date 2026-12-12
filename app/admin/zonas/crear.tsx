@@ -20,13 +20,14 @@ import {
 } from '@/domain/bulkImport';
 import { colors, fonts, fontSize, radius, spacing } from '@/theme';
 
+import { DEFAULT_BASE_END, DEFAULT_BASE_START, isDateKey, isTimeText, overlappingTramo } from '@/domain/tramos';
 import { REGIONS, findComuna, findRegion, getRegion } from '@/domain/geo';
 const KINDS: ZoneKind[] = ['Colegio', 'Municipalidad', 'Biblioteca', 'Otra'];
 
 export default function CrearZona() {
   const params = useLocalSearchParams<{ versionId?: string }>();
   const router = useRouter();
-  const { createZone, findVersion, attachZoneToVersion } = useAppStore();
+  const { createZone, findVersion, addTramo, tramosOf, zonesInOrg } = useAppStore();
   const orgId = useActiveOrgId();
 
   const [name, setName] = useState('');
@@ -67,48 +68,73 @@ export default function CrearZona() {
       if (!orgId) return;
       let created = 0;
       let attached = 0;
+      const rejected: string[] = [];
+      // Zonas por nombre: si la fila nombra una zona que ya existe, se le agrega un tramo en vez de duplicarla.
+      const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const byName = new Map(zonesInOrg(orgId).map((z) => [norm(z.name), z]));
+      const addedInImport: { versionId: string; zoneId: string; startDate: string; endDate: string }[] = [];
       file.rows.forEach((row) => {
         const zn = pick(row, 'nombre', 'name', 'institucion');
         const addr = pick(row, 'direccion', 'address');
         if (!zn || !addr) return;
-        const zone = createZone(orgId, {
-          name: zn,
-          address: addr,
-          kind: normalizeZoneKind(pick(row, 'tipo', 'kind')),
-          ...(() => {
-            const reg = findRegion(pick(row, 'region', 'región'));
-            const com = reg ? findComuna(reg.id, pick(row, 'comuna')) : undefined;
-            return { regionId: reg?.id, comuna: com };
-          })(),
-          contact: {
-            name: pick(row, 'contacto_nombre', 'contacto', 'responsable'),
-            phone: pick(row, 'contacto_telefono', 'telefono', 'fono'),
-            email: pick(row, 'contacto_email', 'email', 'correo'),
-            role: pick(row, 'contacto_cargo', 'cargo'),
-          },
-        });
-        created += 1;
+        let zone = byName.get(norm(zn));
+        if (!zone) {
+          zone = createZone(orgId, {
+            name: zn,
+            address: addr,
+            kind: normalizeZoneKind(pick(row, 'tipo', 'kind')),
+            ...(() => {
+              const reg = findRegion(pick(row, 'region', 'región'));
+              const com = reg ? findComuna(reg.id, pick(row, 'comuna')) : undefined;
+              return { regionId: reg?.id, comuna: com };
+            })(),
+            contact: {
+              name: pick(row, 'contacto_nombre', 'contacto', 'responsable'),
+              phone: pick(row, 'contacto_telefono', 'telefono', 'fono'),
+              email: pick(row, 'contacto_email', 'email', 'correo'),
+              role: pick(row, 'contacto_cargo', 'cargo'),
+            },
+          });
+          byName.set(norm(zn), zone);
+          created += 1;
+        }
         // Columna 'version' opcional: si coincide con una versión existente, la sumamos.
         const vtext = pick(row, 'version', 'versión', 'temporada');
         const parsed = vtext ? parseVersionText(vtext) : null;
-        if (parsed) {
-          const v = findVersion(orgId, parsed.season, parsed.year);
-          if (v) {
-            const start = pick(row, 'inicio', 'fecha_inicio', 'startdate');
-            const startDate = /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : '';
-            // Solo se suma a la versión si el CSV trae una fecha de inicio válida.
-            if (startDate) {
-              const end = pick(row, 'fin', 'fecha_fin', 'enddate');
-              const endDate = /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : suggestedEndDate(startDate);
-              attachZoneToVersion(v.id, zone.id, startDate, endDate);
-              attached += 1;
-            }
-          }
+        const v = parsed ? findVersion(orgId, parsed.season, parsed.year) : undefined;
+        if (!v) return;
+        const start = pick(row, 'inicio', 'fecha_inicio', 'startdate');
+        // Solo se suma a la versión si el archivo trae una fecha de inicio válida.
+        if (!isDateKey(start)) return;
+        const end = pick(row, 'fin', 'fecha_fin', 'enddate');
+        const candidate = {
+          startDate: start,
+          endDate: isDateKey(end) ? end : suggestedEndDate(start),
+          baseStart: isTimeText(pick(row, 'hora_inicio')) ? pick(row, 'hora_inicio') : DEFAULT_BASE_START,
+          baseEnd: isTimeText(pick(row, 'hora_fin')) ? pick(row, 'hora_fin') : DEFAULT_BASE_END,
+        };
+        // Cruces con tramos existentes y con los agregados antes en este mismo archivo.
+        const clash = overlappingTramo(candidate, [
+          ...tramosOf(v.id, zone.id),
+          ...addedInImport.filter((x) => x.versionId === v.id && x.zoneId === zone!.id).map((x) => ({ ...x, id: 'import', baseStart: '', baseEnd: '' })),
+        ]);
+        if (clash) {
+          rejected.push(`${zn} (${start})`);
+          return;
         }
+        const res = addTramo(v.id, zone.id, candidate);
+        if ('error' in res) {
+          rejected.push(`${zn} (${start})`);
+          return;
+        }
+        addedInImport.push({ versionId: v.id, zoneId: zone.id, startDate: candidate.startDate, endDate: candidate.endDate });
+        attached += 1;
       });
       setMsg(
         `Carga masiva: ${created} zonas creadas` +
-          (attached > 0 ? ` · ${attached} sumadas a su versión.` : '.')
+          (attached > 0 ? ` · ${attached} tramos agregados a su versión` : '') +
+          (rejected.length > 0 ? ` · ${rejected.length} filas rechazadas por cruce de fechas: ${rejected.join(', ')}` : '') +
+          '.'
       );
     } catch {
       setError('No se pudo leer el archivo. Revisa el formato.');

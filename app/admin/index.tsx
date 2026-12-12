@@ -41,6 +41,7 @@ export default function AdminHome() {
       <Text style={[styles.sectionLabel, styles.sectionTeal]}>Gestión</Text>
       <Tile tone="teal" title="Versiones del programa" description={`${versions.length} creadas`} onPress={() => router.push('/admin/versiones')} />
       <Tile tone="teal" title="Zonas (instituciones)" description={`${zones.length} registradas`} onPress={() => router.push('/admin/zonas')} />
+      <Tile tone="teal" title="Ajustes de asistencia" description="Plazo de cierre de cada sesión" onPress={() => router.push('/admin/configuracion')} />
       <Tile tone="teal" title="Usuarios del equipo" description={`${users.length} (tutores y coordinadores)`} onPress={() => router.push('/admin/usuarios')} />
 
       <Text style={[styles.sectionLabel, styles.sectionViolet]}>Programa</Text>

@@ -1,4 +1,5 @@
-import { AttendanceRecord, AttendanceStatus } from './types';
+import { AttendanceRecord, AttendanceStatus, Tramo } from './types';
+import { localDayKey, tramoOfDate } from './tramos';
 import { cleanRun } from './run';
 
 /**
@@ -51,7 +52,15 @@ export interface Totals {
 export type PctTone = 'good' | 'warn' | 'bad' | 'none';
 
 export function dayKeyOf(iso: string): string {
-  return new Date(iso).toISOString().slice(0, 10);
+  return localDayKey(iso);
+}
+
+/**
+ * Registros que caen en algún tramo de la zona (los días del programa).
+ * Los registros fuera de todo tramo no cuentan en seguimiento ni monitoreo.
+ */
+export function recordsInTramos(records: AttendanceRecord[], tramos: Tramo[]): AttendanceRecord[] {
+  return records.filter((r) => Boolean(tramoOfDate(tramos, dayKeyOf(r.date))));
 }
 
 export function pctOf(present: number, total: number): number | null {

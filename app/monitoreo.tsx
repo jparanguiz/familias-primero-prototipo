@@ -11,7 +11,7 @@ import { Card } from '@/components/Card';
 import { Donut, HBarRow } from '@/components/charts';
 import { useAppStore } from '@/store/AppStore';
 import { useSession } from '@/store/SessionStore';
-import { buildZoneStat, computeTotals } from '@/domain/attendanceStats';
+import { buildZoneStat, computeTotals, recordsInTramos } from '@/domain/attendanceStats';
 import { useVisibleZoneIds } from '@/store/useScope';
 import { buildMonitorMatrix, DayCellStatus, MonitorMatrix } from '@/domain/monitor';
 import { buildCsv, exportCsv } from '@/domain/csv';
@@ -28,7 +28,7 @@ const CELL: Record<DayCellStatus, { short: string; color: string; bg: string }> 
 
 export default function Monitoreo() {
   const router = useRouter();
-  const { listStudents, listAttendance, getZone } = useAppStore();
+  const { listStudents, listAttendance, getZone, tramosOf } = useAppStore();
   const { session } = useSession();
   const isAdmin = session?.role === 'admin' || session?.role === 'superusuario';
   // Admin: abre en Resumen (agrupado). Resto: directo al detalle por niño.
@@ -50,10 +50,10 @@ export default function Monitoreo() {
     if (!active) return [] as { zoneId: string; matrix: MonitorMatrix }[];
     return zonesToShow.map((zoneId) => {
       const students = listStudents({ versionId: active.id, zoneIds: [zoneId] }).map((v) => v.student);
-      const records = listAttendance({ versionId: active.id, zoneIds: [zoneId] });
+      const records = recordsInTramos(listAttendance({ versionId: active.id, zoneIds: [zoneId] }), tramosOf(active.id, zoneId));
       return { zoneId, matrix: buildMonitorMatrix(students, records) };
     });
-  }, [active, zonesToShow, listStudents, listAttendance]);
+  }, [active, zonesToShow, listStudents, listAttendance, tramosOf]);
 
   // Zonas abiertas (detalle por niño). Con varias zonas parten colapsadas: solo resumen por zona.
   const [open, setOpen] = useState<string[]>([]);
@@ -68,10 +68,10 @@ export default function Monitoreo() {
     if (!active) return [];
     return scope.map((zoneId) => {
       const list = listStudents({ versionId: active.id, zoneIds: [zoneId] });
-      const records = listAttendance({ versionId: active.id, zoneIds: [zoneId] });
+      const records = recordsInTramos(listAttendance({ versionId: active.id, zoneIds: [zoneId] }), tramosOf(active.id, zoneId));
       return buildZoneStat(zoneId, list.length, records, list.map((v) => v.student.run));
     });
-  }, [active, scope.join(','), listStudents, listAttendance]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, scope.join(','), listStudents, listAttendance, tramosOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = useMemo(() => computeTotals(zoneStats), [zoneStats]);
 
   const hasData = perZone.some((p) => p.matrix.rows.length > 0);
