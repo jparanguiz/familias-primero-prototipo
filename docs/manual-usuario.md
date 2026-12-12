@@ -100,6 +100,9 @@ Hay dos formas:
 
 En ambas formas igual se piden la región y comuna del niño, y los pasos 4 a 10 de la sección anterior, salvo la elección de zona.
 
+### Tu grupo
+Pasas asistencia y ves (Inscritos, Monitoreo, Seguimiento y fichas) **solo a los niños de tu grupo** en cada zona. Si no tienes grupo en una zona, la app te lo indica.
+
 ### Pasar asistencia (foto)
 1. Toca **Pasar asistencia (foto)** y confirma la zona.
 2. Toma una **foto del grupo**.
@@ -128,6 +131,12 @@ Ves las zonas que tienes a cargo en cada versión. No pasas asistencia. El menú
 - **Iniciar inscripción (QR)** e **Inscribir yo mismo**, igual que el tutor (ver [sección 5](#5-tutor)).
 - Solo puedes inscribir en las zonas que tienes a cargo. Si no tienes zonas asignadas, ambas opciones quedan deshabilitadas.
 - Al terminar, la app vuelve a tu menú principal.
+
+**Equipo: Grupos de mis zonas**
+- Cada tutor asignado a una zona tiene su **grupo** de niños. Con un solo tutor, el grupo es único y tiene a todos los niños. Cuando llega un segundo tutor se crea su grupo **vacío**: los niños siguen en el grupo del primero hasta que los repartas en **Grupos de mis zonas** (toca un niño → **Mover**).
+- Si se quita a un tutor de la zona, su grupo se elimina (si no tiene asistencia) o se archiva (si la tiene, y conserva su historial). Si queda un solo grupo, los niños pasan a él; si quedan varios, quedan **sin grupo**.
+- Un niño **sin grupo** no aparece en ninguna lista de asistencia hasta que lo asignes. El inicio te avisa cuando hay niños sin grupo o grupos sin niños.
+- Al inscribir con el QR o con "Inscribir yo mismo", el niño queda en el grupo de quien inició la inscripción. Si la inicia un coordinador o el apoderado por su cuenta, queda en el grupo único de la zona o, si hay varios, sin grupo.
 
 **Equipo: Tutores de mis zonas**
 - Arriba está el botón **Crear tutor**, que abre el formulario (correo y zona). Se confirma con **Enviar invitación** (en el prototipo no se envía un correo real: la persona entra con ese correo y completa su registro en el primer ingreso). Debajo, cada zona es una tarjeta que se **abre y cierra** para ver sus tutores. Cada tutor aparece con su correo mientras su invitación está pendiente y con su nombre y apellido cuando completa su registro.
@@ -171,6 +180,8 @@ Hay dos pantallas distintas, para tutor, coordinador, administrador y superusuar
 **Qué zonas ves:** el tutor, las suyas; el coordinador, las que tiene a cargo; el administrador, todas. Siempre dentro de la versión elegida arriba.
 
 ### Seguimiento de asistencia
+Coordinador y administrador pueden filtrar por **Grupo**; en Detalle, cada zona con varios grupos muestra una fila por grupo.
+
 Resumen por zona, con dos vistas que se cambian arriba:
 - **Visual:**
   - Un aro con el % de asistencia acumulado.

@@ -6,7 +6,7 @@ import { Banner } from '@/components/Banner';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import { useAppStore } from '@/store/AppStore';
-import { useVisibleZoneIds } from '@/store/useScope';
+import { useGroupScope, useVisibleZoneIds } from '@/store/useScope';
 import { formatDate } from '@/domain/format';
 import { getRegion } from '@/domain/geo';
 import { telHref } from '@/domain/phone';
@@ -23,6 +23,7 @@ export default function Ficha() {
   const { getStudent, getEnrollmentView, getVersion } = useAppStore();
   const student = id ? getStudent(String(id)) : undefined;
   const allowedZones = useVisibleZoneIds(student?.versionId ?? null);
+  const { allowStudent } = useGroupScope(student?.versionId ?? null);
 
   if (!student) {
     return (
@@ -32,11 +33,11 @@ export default function Ficha() {
       </Screen>
     );
   }
-  if (!allowedZones.includes(student.zoneId)) {
+  if (!allowedZones.includes(student.zoneId) || !allowStudent(student)) {
     return (
       <Screen>
         <ScreenHeader showBack title="Ficha del niño" />
-        <Banner tone="warning" text="Este niño no pertenece a una de tus zonas." />
+        <Banner tone="warning" text="Este niño no pertenece a tu grupo o a una de tus zonas." />
       </Screen>
     );
   }

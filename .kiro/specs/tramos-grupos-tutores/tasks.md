@@ -41,21 +41,21 @@ Rama: `tramos-sesiones`
 
 Rama: `grupos-por-tutor`. Depende de A.
 
-- [ ] B1. Modelo y dominio de grupos
-  - [ ] B1.1 `types.ts`: `Group`, `Student.groupId`, `AttendanceRecord.groupId`. _R3.1, R3.3_
-  - [ ] B1.2 Crear `src/domain/groups.ts` con `planGroupsOnAssign` y `planGroupsOnUnassign` según D3 (grupo único por defecto, grupo vacío para el segundo tutor, reactivar archivado, eliminar o archivar según asistencia, reasignación automática a un solo grupo, niños sin grupo). _R3.1, R3.2, D3_
-  - [ ] B1.3 Verificar con un script los escenarios de D3: primer tutor, segundo tutor, quitar con y sin asistencia, quedar un grupo, quedar varios, tutor con dos tramos en la misma zona. _D3_
-- [ ] B2. Migración v5 → v6 y store
-  - [ ] B2.1 `migration.ts`: crear grupos y asignar niños y registros (reglas de diseño). _R3.2_
-  - [ ] B2.2 Store: `groupsOfZone`, `moveStudentToGroup` (conserva la asistencia anterior), y `assignStaff`/`unassignStaff` aplican el plan en la misma actualización. `enrollStudent` recibe `groupId`. _R3.1, R3.5, D3_
-- [ ] B3. Pantallas
-  - [ ] B3.1 Nueva `app/coordinador/grupos.tsx`: grupos por zona con sus niños, mover niño de grupo, avisos "grupo sin niños" y "N niños sin grupo"; tile y aviso en el inicio del coordinador; accesible al administrador. _R3.5, D3_
-  - [ ] B3.2 Inscripción: asignar el niño al grupo del tutor que la inició (QR e "Inscribir yo mismo"); coordinador o apoderado: grupo único si hay uno, si no "sin grupo". _R3.4_
-  - [ ] B3.3 `asistencia/foto.tsx` y `revision.tsx`: reconocer y revisar solo a los niños del grupo del tutor; guardar `groupId`; los niños sin grupo no aparecen. _R3, D3_
-  - [ ] B3.4 `seguimiento.tsx`, `monitoreo.tsx` y `attendanceStats.ts`: filtro y agrupación por grupo; el historial usa el `groupId` del registro. _R3.6, R3.5_
-  - [ ] B3.5 Si se confirma la decisión 2 del diseño: el tutor ve solo los niños de su grupo en Inscritos, Monitoreo, Seguimiento y ficha. _Dis 2 (por confirmar)_
-- [ ] B4. Documentación y entrega
-  - [ ] B4.1 Manual de usuario y README; `tsc`, `expo export`, PR "Grupos por tutor", merge, deploy en verde, revisión del sitio. Reportar.
+- [x] B1. Modelo y dominio de grupos
+  - [x] B1.1 `types.ts`: `Group`, `Student.groupId`, `AttendanceRecord.groupId`. _R3.1, R3.3_
+  - [x] B1.2 Crear `src/domain/groups.ts` con `planGroupsOnAssign` y `planGroupsOnUnassign` según D3 (grupo único por defecto, grupo vacío para el segundo tutor, reactivar archivado, eliminar o archivar según asistencia, reasignación automática a un solo grupo, niños sin grupo). _R3.1, R3.2, D3_
+  - [x] B1.3 Verificar con un script los escenarios de D3: primer tutor, segundo tutor, quitar con y sin asistencia, quedar un grupo, quedar varios, tutor con dos tramos en la misma zona. _D3_
+- [x] B2. Migración v5 → v6 y store
+  - [x] B2.1 `migration.ts`: crear grupos y asignar niños y registros (reglas de diseño). _R3.2_
+  - [x] B2.2 Store: `groupsOfZone`, `moveStudentToGroup` (conserva la asistencia anterior), y `assignStaff`/`unassignStaff` aplican el plan en la misma actualización. `enrollStudent` recibe `groupId`. _R3.1, R3.5, D3_
+- [x] B3. Pantallas
+  - [x] B3.1 Nueva `app/coordinador/grupos.tsx`: grupos por zona con sus niños, mover niño de grupo, avisos "grupo sin niños" y "N niños sin grupo"; tile y aviso en el inicio del coordinador; accesible al administrador. _R3.5, D3_
+  - [x] B3.2 Inscripción: asignar el niño al grupo del tutor que la inició (QR e "Inscribir yo mismo"); coordinador o apoderado: grupo único si hay uno, si no "sin grupo". _R3.4_
+  - [x] B3.3 `asistencia/foto.tsx` y `revision.tsx`: reconocer y revisar solo a los niños del grupo del tutor; guardar `groupId`; los niños sin grupo no aparecen. _R3, D3_
+  - [x] B3.4 `seguimiento.tsx`, `monitoreo.tsx` y `attendanceStats.ts`: filtro y agrupación por grupo; el historial usa el `groupId` del registro. _R3.6, R3.5_
+  - [x] B3.5 Si se confirma la decisión 2 del diseño: el tutor ve solo los niños de su grupo en Inscritos, Monitoreo, Seguimiento y ficha. _Dis 2 (por confirmar)_
+- [x] B4. Documentación y entrega
+  - [x] B4.1 Manual de usuario y README; `tsc`, `expo export`, PR "Grupos por tutor", merge, deploy en verde, revisión del sitio. Reportar.
 
 ## Fase C — Tutor en varias organizaciones y cruces de horario (R4, D4, D5)
 

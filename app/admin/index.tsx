@@ -45,6 +45,7 @@ export default function AdminHome() {
       <Tile tone="teal" title="Usuarios del equipo" description={`${users.length} (tutores y coordinadores)`} onPress={() => router.push('/admin/usuarios')} />
 
       <Text style={[styles.sectionLabel, styles.sectionViolet]}>Programa</Text>
+      <Tile tone="violet" title="Grupos por zona" description="Repartir niños entre los tutores" onPress={() => router.push('/coordinador/grupos')} />
       <Tile tone="violet" title="Inscritos por versión" description="Ver todas las zonas" onPress={() => router.push('/inscritos')} />
       <Tile tone="violet" title="Seguimiento de asistencia" description="Resumen visual y % por zona" onPress={() => router.push('/seguimiento')} />
       <Tile tone="violet" title="Monitoreo de asistencia" description="Detalle por niño · exportar CSV" onPress={() => router.push('/monitoreo')} />

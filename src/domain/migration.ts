@@ -1,6 +1,7 @@
 import {
   AttendanceRecord,
   Consent,
+  Group,
   Organization,
   ProgramSession,
   ProgramVersion,
@@ -11,6 +12,7 @@ import {
   Zone,
   ZoneAssignment,
 } from './types';
+import { syncGroups } from './groups';
 import {
   DEFAULT_BASE_END,
   DEFAULT_BASE_START,
@@ -25,10 +27,12 @@ import {
  * Migración del estado guardado en el navegador. Cada paso sube `schemaVersion`
  * y es idempotente: si el estado ya está en la versión actual, no cambia nada.
  *
+ *  v5 → v6: grupos por tutor (D3): un grupo por tutor asignado a cada zona y versión;
+ *           los niños y la asistencia reciben groupId.
  *  v4 → v5: ZoneAssignment (un rango por zona y versión) → Tramo + sesiones;
  *           StaffAssignment pasa a ser por tramo; la asistencia recibe tramoId / sessionId.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export interface PersistedState {
   schemaVersion: number;
@@ -39,13 +43,17 @@ export interface PersistedState {
   tramos: Tramo[];
   sessions: ProgramSession[];
   staffAssignments: StaffAssignment[];
+  groups: Group[];
   students: Student[];
   consents: Consent[];
   attendance: AttendanceRecord[];
 }
 
+type PersistedV5 = Omit<PersistedState, 'groups'> & { groups?: Group[] };
+
 /** Forma que puede tener lo guardado: del modelo antiguo o del actual. */
-export type LoadedState = Omit<PersistedState, 'schemaVersion' | 'tramos' | 'sessions' | 'staffAssignments'> & {
+export type LoadedState = Omit<PersistedState, 'schemaVersion' | 'tramos' | 'sessions' | 'staffAssignments' | 'groups'> & {
+  groups?: Group[];
   schemaVersion?: number;
   zoneAssignments?: ZoneAssignment[];
   tramos?: Tramo[];
@@ -59,15 +67,33 @@ const closeDaysOf = (orgs: Organization[], versions: ProgramVersion[], versionId
 };
 
 export function migrateState(raw: LoadedState, seedTramos: Tramo[] = []): PersistedState {
-  if ((raw.schemaVersion ?? 4) >= SCHEMA_VERSION && raw.tramos && raw.sessions && raw.staffAssignments) {
-    return {
-      ...raw,
-      schemaVersion: SCHEMA_VERSION,
-      tramos: raw.tramos,
-      sessions: raw.sessions,
-      staffAssignments: raw.staffAssignments as StaffAssignment[],
-    };
-  }
+  const v5 = (raw.schemaVersion ?? 4) < 5 || !raw.tramos || !raw.sessions || !raw.staffAssignments ? toV5(raw, seedTramos) : (raw as unknown as PersistedV5);
+  if ((v5.schemaVersion ?? 5) < 6 || !v5.groups) return toV6(v5);
+  return { ...v5, groups: v5.groups, schemaVersion: SCHEMA_VERSION };
+}
+
+/** v5 → v6: crea los grupos con las reglas D3 y asigna groupId a niños y registros. */
+function toV6(st: PersistedV5): PersistedState {
+  const slice = syncGroups(
+    { users: st.users, staffAssignments: [] },
+    {
+      users: st.users,
+      staffAssignments: st.staffAssignments,
+      groups: [],
+      students: st.students,
+      attendance: st.attendance,
+    }
+  );
+  const groupOfStudent = new Map(slice.students.map((s) => [s.id, s.groupId ?? undefined]));
+  const attendance = st.attendance.map((r) => {
+    if (r.groupId) return r;
+    const gid = r.entries.map((e) => groupOfStudent.get(e.studentId)).find(Boolean);
+    return gid ? { ...r, groupId: gid } : r;
+  });
+  return { ...st, schemaVersion: SCHEMA_VERSION, groups: slice.groups, students: slice.students, attendance };
+}
+
+function toV5(raw: LoadedState, seedTramos: Tramo[]): PersistedV5 {
 
   const orgs = raw.orgs.map((o) => ({
     ...o,
@@ -135,7 +161,7 @@ export function migrateState(raw: LoadedState, seedTramos: Tramo[] = []): Persis
   return {
     ...rest,
     orgs,
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: 5,
     tramos,
     sessions,
     staffAssignments,

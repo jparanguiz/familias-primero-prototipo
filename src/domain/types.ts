@@ -160,6 +160,20 @@ export interface ProgramSession {
   closesAt: string;
 }
 
+/**
+ * Grupo de niños de una zona a cargo de un tutor en una versión. Es por zona y
+ * versión (no por tramo): continúa entre los tramos. Archivado = conserva su
+ * historial de asistencia pero ya no recibe registros nuevos.
+ */
+export interface Group {
+  id: string;
+  versionId: string;
+  zoneId: string;
+  tutorId: string;
+  name: string;
+  archived: boolean;
+}
+
 /** Asignación de un usuario (tutor/coordinador) a un tramo de una zona. */
 export interface StaffAssignment {
   id: string;
@@ -201,6 +215,8 @@ export interface Student {
   versionId: string;
   zoneId: string;
   qrToken: string;
+  /** Grupo de su zona (null / sin definir = sin grupo: no aparece en listas de asistencia). */
+  groupId?: string | null;
   /** Foto del niño subida en el onboarding (= foto de referencia, simulada). */
   referencePhotoId?: string;
   /** Canal de ingreso y usuario que lo registró (si lo ingresó el staff). */
@@ -236,6 +252,8 @@ export interface AttendanceRecord {
   /** Tramo y sesión a los que pertenece el registro (los antiguos pueden no tenerlos). */
   tramoId?: string;
   sessionId?: string;
+  /** Grupo al que se pasó asistencia (conserva el historial aunque el niño cambie de grupo). */
+  groupId?: string;
   entries: AttendanceEntry[];
   confirmedBy: string;
   confirmedAt: string;

@@ -9,7 +9,7 @@ import { VersionPicker, useActiveVersion } from '@/components/VersionPicker';
 import { DayBars, Donut, HBarRow, PctBadge } from '@/components/charts';
 import { useAppStore } from '@/store/AppStore';
 import { useSession } from '@/store/SessionStore';
-import { useVisibleZoneIds } from '@/store/useScope';
+import { useGroupScope, useVisibleZoneIds } from '@/store/useScope';
 import { aggregateDays, buildZoneStat, computeTotals, recordsInTramos, DayStat, ZoneStat } from '@/domain/attendanceStats';
 import { formatDate } from '@/domain/format';
 import { versionLabel } from '@/domain/retention';
@@ -21,26 +21,50 @@ const ALL = '__all__';
 const shortDate = (iso: string) => formatDate(iso).replace(/ \d{4}$/, '');
 
 export default function Seguimiento() {
-  const { listStudents, listAttendance, getZone, tramosOf } = useAppStore();
+  const { listStudents, listAttendance, getZone, tramosOf, groupsOfZone, groupName } = useAppStore();
   const { session } = useSession();
   const { active } = useActiveVersion();
   const scope = useVisibleZoneIds(active?.id ?? null);
+  const { restricted, allowStudent, allowRecord } = useGroupScope(active?.id ?? null);
 
+  const [groupFilter, setGroupFilter] = useState<string>(ALL);
   const [mode, setMode] = useState<Mode>('visual');
   const [zoneFilter, setZoneFilter] = useState<string>(ALL);
 
-  const zones: ZoneStat[] = useMemo(() => {
+  // Grupos de las zonas visibles (el tutor solo ve el suyo, así que no hay nada que elegir).
+  const zoneGroups = (zoneId: string) => (active ? groupsOfZone(active.id, zoneId) : []);
+  const groupOptions = restricted
+    ? []
+    : scope.flatMap((z) => zoneGroups(z).map((g) => ({ value: g.id, label: scope.length > 1 ? `${zoneName(z)} · ${groupName(g.id)}` : groupName(g.id), sublabel: g.archived ? 'Archivado' : undefined, zoneId: z })));
+  const groupValid = groupFilter === ALL || groupOptions.some((o) => o.value === groupFilter);
+  const activeGroup = groupValid ? groupFilter : ALL;
+
+  const statFor = (zoneId: string, onlyGroupId: string | null): ZoneStat => {
+    const list = listStudents({ versionId: active!.id, zoneIds: [zoneId] }).filter(
+      (v) => allowStudent(v.student) && (!onlyGroupId || v.student.groupId === onlyGroupId)
+    );
+    // Solo cuentan los días de los tramos de la zona en esta versión.
+    const records = recordsInTramos(
+      listAttendance({ versionId: active!.id, zoneIds: [zoneId] }),
+      tramosOf(active!.id, zoneId)
+    ).filter((r) => allowRecord(r) && (!onlyGroupId || r.groupId === onlyGroupId));
+    return buildZoneStat(zoneId, list.length, records, list.map((v) => v.student.run));
+  };
+
+  const zonesAll: ZoneStat[] = useMemo(() => {
     if (!active) return [];
-    return scope.map((zoneId) => {
-      const list = listStudents({ versionId: active.id, zoneIds: [zoneId] });
-      // Solo cuentan los días de los tramos de la zona en esta versión.
-      const records = recordsInTramos(
-        listAttendance({ versionId: active.id, zoneIds: [zoneId] }),
-        tramosOf(active.id, zoneId)
-      );
-      return buildZoneStat(zoneId, list.length, records, list.map((v) => v.student.run));
-    });
-  }, [active, scope.join(','), listStudents, listAttendance, tramosOf]); // eslint-disable-line react-hooks/exhaustive-deps
+    return scope.map((zoneId) => statFor(zoneId, activeGroup === ALL ? null : activeGroup));
+  }, [active, scope.join(','), activeGroup, restricted, listStudents, listAttendance, tramosOf, groupsOfZone]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Con un grupo elegido, solo queda su zona.
+  const groupZoneId = groupOptions.find((o) => o.value === activeGroup)?.zoneId;
+  const zones = activeGroup === ALL ? zonesAll : zonesAll.filter((z) => z.zoneId === groupZoneId);
+  // Detalle por grupo dentro de cada zona (solo si la zona tiene más de un grupo).
+  const groupRows = (zoneId: string): { id: string; label: string; stat: ZoneStat }[] => {
+    if (!active || restricted || activeGroup !== ALL) return [];
+    const gs = zoneGroups(zoneId).filter((g) => !g.archived || g.id);
+    if (gs.length <= 1) return [];
+    return gs.map((g) => ({ id: g.id, label: groupName(g.id) + (g.archived ? ' (archivado)' : ''), stat: statFor(zoneId, g.id) }));
+  };
 
   const totals = useMemo(() => computeTotals(zones), [zones]);
   const zoneName = (id: string) => getZone(id)?.name ?? id;
@@ -77,7 +101,17 @@ export default function Seguimiento() {
             </Pressable>
           ))}
         </View>
-        <Text style={styles.scopeText}>{scopeText}</Text>
+        <Text style={styles.scopeText}>{restricted ? 'Mostrando los niños de tu grupo' : scopeText}</Text>
+        {groupOptions.length > 1 ? (
+          <View style={{ marginTop: spacing.sm }}>
+            <Select
+              label="Grupo"
+              value={activeGroup}
+              onChange={setGroupFilter}
+              options={[{ value: ALL, label: 'Todos los grupos' }, ...groupOptions.map(({ value, label, sublabel }) => ({ value, label, sublabel }))]}
+            />
+          </View>
+        ) : null}
       </View>
 
       {scope.length === 0 ? (
@@ -146,12 +180,22 @@ export default function Seguimiento() {
                   <Text style={[styles.cellPct, styles.th]}>%</Text>
                 </View>
                 {zones.map((z) => (
-                  <View key={z.zoneId} style={styles.tr}>
-                    <Text style={styles.cellZone} numberOfLines={2}>{zoneName(z.zoneId)}</Text>
-                    <Text style={styles.cellNum}>{z.students}</Text>
-                    <Text style={styles.cellNum}>{z.days.length}</Text>
-                    <View style={styles.cellPct}><PctBadge pct={z.pct} /></View>
-                  </View>
+                  <React.Fragment key={z.zoneId}>
+                    <View style={styles.tr}>
+                      <Text style={styles.cellZone} numberOfLines={2}>{zoneName(z.zoneId)}</Text>
+                      <Text style={styles.cellNum}>{z.students}</Text>
+                      <Text style={styles.cellNum}>{z.days.length}</Text>
+                      <View style={styles.cellPct}><PctBadge pct={z.pct} /></View>
+                    </View>
+                    {groupRows(z.zoneId).map((g) => (
+                      <View key={g.id} style={[styles.tr, styles.groupRow]}>
+                        <Text style={[styles.cellZone, styles.groupText]} numberOfLines={2}>↳ {g.label}</Text>
+                        <Text style={[styles.cellNum, styles.groupText]}>{g.stat.students}</Text>
+                        <Text style={[styles.cellNum, styles.groupText]}>{g.stat.days.length}</Text>
+                        <View style={styles.cellPct}><PctBadge pct={g.stat.pct} /></View>
+                      </View>
+                    ))}
+                  </React.Fragment>
                 ))}
                 <View style={[styles.tr, styles.totalRow]}>
                   <Text style={[styles.cellZone, styles.totalText]}>Total</Text>
@@ -268,6 +312,8 @@ const styles = StyleSheet.create({
   cellZone: { flex: 1, fontFamily: fonts.regular, fontSize: fontSize.caption, color: colors.textPrimary, paddingRight: spacing.sm },
   cellNum: { width: 46, textAlign: 'center', fontFamily: fonts.regular, fontSize: fontSize.caption, color: colors.textPrimary },
   cellPct: { width: 64, alignItems: 'center' },
+  groupRow: { backgroundColor: colors.background },
+  groupText: { color: colors.textSecondary, fontSize: 12, paddingLeft: spacing.sm },
   totalRow: { backgroundColor: colors.primaryBg, borderBottomWidth: 0 },
   totalText: { fontFamily: fonts.semibold },
   section: { borderWidth: 1, borderColor: colors.borderSoft, borderRadius: radius.md, marginBottom: spacing.md, overflow: 'hidden' },

@@ -12,7 +12,7 @@ import { Donut, HBarRow } from '@/components/charts';
 import { useAppStore } from '@/store/AppStore';
 import { useSession } from '@/store/SessionStore';
 import { buildZoneStat, computeTotals, recordsInTramos } from '@/domain/attendanceStats';
-import { useVisibleZoneIds } from '@/store/useScope';
+import { useGroupScope, useVisibleZoneIds } from '@/store/useScope';
 import { buildMonitorMatrix, DayCellStatus, MonitorMatrix } from '@/domain/monitor';
 import { buildCsv, exportCsv } from '@/domain/csv';
 import { versionLabel } from '@/domain/retention';
@@ -28,13 +28,27 @@ const CELL: Record<DayCellStatus, { short: string; color: string; bg: string }> 
 
 export default function Monitoreo() {
   const router = useRouter();
-  const { listStudents, listAttendance, getZone, tramosOf } = useAppStore();
+  const { listStudents, listAttendance, getZone, tramosOf, groupsOfZone, groupName } = useAppStore();
   const { session } = useSession();
   const isAdmin = session?.role === 'admin' || session?.role === 'superusuario';
   // Admin: abre en Resumen (agrupado). Resto: directo al detalle por niño.
   const [view, setView] = useState<'resumen' | 'ninos'>(isAdmin ? 'resumen' : 'ninos');
   const { active } = useActiveVersion();
   const scope = useVisibleZoneIds(active?.id ?? null);
+  const { restricted, allowStudent, allowRecord } = useGroupScope(active?.id ?? null);
+  // Filtro por grupo (el tutor solo ve el suyo, no hay nada que elegir).
+  const [groupFilter, setGroupFilter] = useState<string>('__all__');
+  const groupOptions = restricted || !active
+    ? []
+    : scope.flatMap((z) =>
+        groupsOfZone(active.id, z).map((g) => ({
+          value: g.id,
+          label: scope.length > 1 ? `${getZone(z)?.name ?? z} · ${groupName(g.id)}` : groupName(g.id),
+          sublabel: g.archived ? 'Archivado' : undefined,
+        }))
+      );
+  const activeGroup = groupFilter !== '__all__' && groupOptions.some((o) => o.value === groupFilter) ? groupFilter : '__all__';
+  const inGroup = (groupId?: string | null) => activeGroup === '__all__' || groupId === activeGroup;
 
   // Zonas seleccionadas para ver (por defecto, todas las del alcance).
   const [selected, setSelected] = useState<string[]>([]);
@@ -49,11 +63,15 @@ export default function Monitoreo() {
   const perZone = useMemo(() => {
     if (!active) return [] as { zoneId: string; matrix: MonitorMatrix }[];
     return zonesToShow.map((zoneId) => {
-      const students = listStudents({ versionId: active.id, zoneIds: [zoneId] }).map((v) => v.student);
-      const records = recordsInTramos(listAttendance({ versionId: active.id, zoneIds: [zoneId] }), tramosOf(active.id, zoneId));
+      const students = listStudents({ versionId: active.id, zoneIds: [zoneId] })
+        .map((v) => v.student)
+        .filter((st) => allowStudent(st) && inGroup(st.groupId));
+      const records = recordsInTramos(listAttendance({ versionId: active.id, zoneIds: [zoneId] }), tramosOf(active.id, zoneId)).filter(
+        (r) => allowRecord(r) && inGroup(r.groupId)
+      );
       return { zoneId, matrix: buildMonitorMatrix(students, records) };
     });
-  }, [active, zonesToShow, listStudents, listAttendance, tramosOf]);
+  }, [active, zonesToShow, activeGroup, restricted, listStudents, listAttendance, tramosOf, groupsOfZone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Zonas abiertas (detalle por niño). Con varias zonas parten colapsadas: solo resumen por zona.
   const [open, setOpen] = useState<string[]>([]);
@@ -67,11 +85,13 @@ export default function Monitoreo() {
   const zoneStats = useMemo(() => {
     if (!active) return [];
     return scope.map((zoneId) => {
-      const list = listStudents({ versionId: active.id, zoneIds: [zoneId] });
-      const records = recordsInTramos(listAttendance({ versionId: active.id, zoneIds: [zoneId] }), tramosOf(active.id, zoneId));
+      const list = listStudents({ versionId: active.id, zoneIds: [zoneId] }).filter((v) => allowStudent(v.student) && inGroup(v.student.groupId));
+      const records = recordsInTramos(listAttendance({ versionId: active.id, zoneIds: [zoneId] }), tramosOf(active.id, zoneId)).filter(
+        (r) => allowRecord(r) && inGroup(r.groupId)
+      );
       return buildZoneStat(zoneId, list.length, records, list.map((v) => v.student.run));
     });
-  }, [active, scope.join(','), listStudents, listAttendance, tramosOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, scope.join(','), activeGroup, restricted, listStudents, listAttendance, tramosOf, groupsOfZone]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = useMemo(() => computeTotals(zoneStats), [zoneStats]);
 
   const hasData = perZone.some((p) => p.matrix.rows.length > 0);
@@ -81,7 +101,7 @@ export default function Monitoreo() {
     const headerDays = Array.from(
       new Set(perZone.flatMap((p) => p.matrix.days.map((d) => d.label)))
     );
-    const headers = ['Zona', 'Niño', 'Canal', 'Inscrito', ...headerDays, 'Presentes', 'Sesiones', '% Asistencia'];
+    const headers = ['Zona', 'Grupo', 'Niño', 'Canal', 'Inscrito', ...headerDays, 'Presentes', 'Sesiones', '% Asistencia'];
     const rows: (string | number)[][] = [];
     perZone.forEach(({ zoneId, matrix }) => {
       const zoneName = getZone(zoneId)?.name ?? zoneId;
@@ -95,6 +115,7 @@ export default function Monitoreo() {
         });
         rows.push([
           zoneName,
+          r.student.groupId ? groupName(r.student.groupId) : 'Sin grupo',
           r.student.name,
           r.student.enrollmentChannel === 'tutor' ? 'Tutor' : 'Apoderado',
           formatDate(r.student.enrolledAt),
@@ -131,6 +152,16 @@ export default function Monitoreo() {
               value={selected}
               onChange={setSelected}
               options={scope.map((z) => ({ value: z, label: getZone(z)?.name ?? z }))}
+            />
+          </View>
+        ) : null}
+        {groupOptions.length > 1 ? (
+          <View style={{ marginTop: spacing.md }}>
+            <Select
+              label="Grupo"
+              value={activeGroup}
+              onChange={setGroupFilter}
+              options={[{ value: '__all__', label: 'Todos los grupos' }, ...groupOptions]}
             />
           </View>
         ) : null}
@@ -184,6 +215,7 @@ export default function Monitoreo() {
               open={open.includes(zoneId)}
               onToggle={() => toggle(zoneId)}
               onOpenStudent={(id) => router.push({ pathname: '/ficha', params: { id } })}
+              groupLabel={(id) => (id ? groupName(id) : 'Sin grupo')}
             />
           ))}
           <View style={{ paddingHorizontal: spacing.xl }}>
@@ -201,15 +233,23 @@ function ZoneBlock({
   open,
   onToggle,
   onOpenStudent,
+  groupLabel,
 }: {
   title: string;
   matrix: MonitorMatrix;
   open: boolean;
   onToggle: () => void;
   onOpenStudent: (studentId: string) => void;
+  groupLabel: (groupId?: string | null) => string;
 }) {
   const totalPresent = matrix.rows.reduce((a, r) => a + r.presentCount, 0);
   const totalSessions = matrix.rows.reduce((a, r) => a + r.totalSessions, 0);
+  // Con más de un grupo en la zona, las filas se agrupan bajo el nombre del grupo.
+  const groupKeys = Array.from(new Set(matrix.rows.map((r) => r.student.groupId ?? '')));
+  const grouped = groupKeys.length > 1;
+  const orderedRows = grouped
+    ? [...matrix.rows].sort((a, b) => groupKeys.indexOf(a.student.groupId ?? '') - groupKeys.indexOf(b.student.groupId ?? ''))
+    : matrix.rows;
   const groupPct = totalSessions > 0 ? Math.round((totalPresent / totalSessions) * 100) : 0;
 
   return (
@@ -233,10 +273,13 @@ function ZoneBlock({
               ))}
               <Text style={[styles.totalCell, styles.headerText]}>%</Text>
             </View>
-            {matrix.rows.map((r) => {
+            {orderedRows.map((r, idx) => {
               const pct = r.totalSessions > 0 ? Math.round((r.presentCount / r.totalSessions) * 100) : 0;
+              const newGroup = grouped && (idx === 0 || (orderedRows[idx - 1].student.groupId ?? '') !== (r.student.groupId ?? ''));
               return (
-                <View key={r.student.id} style={styles.row}>
+                <React.Fragment key={r.student.id}>
+                {newGroup ? <Text style={styles.groupHeader}>{groupLabel(r.student.groupId)}</Text> : null}
+                <View style={styles.row}>
                   <Pressable
                     onPress={() => onOpenStudent(r.student.id)}
                     style={styles.nameCell}
@@ -255,6 +298,7 @@ function ZoneBlock({
                   })}
                   <Text style={styles.totalCell}>{pct}%</Text>
                 </View>
+                </React.Fragment>
               );
             })}
           </View>
@@ -269,6 +313,7 @@ const COL_DAY = 42;
 const COL_TOTAL = 48;
 
 const styles = StyleSheet.create({
+  groupHeader: { fontFamily: fonts.medium, fontSize: 11, color: colors.primaryDark, backgroundColor: colors.primaryBg, paddingHorizontal: spacing.sm, paddingVertical: 3, marginTop: spacing.sm, borderRadius: radius.sm, overflow: 'hidden', alignSelf: 'flex-start' },
   zoneBlock: { marginBottom: spacing.lg },
   zoneHeader: { paddingHorizontal: spacing.xl, marginBottom: spacing.sm, flexDirection: 'row', alignItems: 'center' },
   segment: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 3, marginTop: spacing.md },

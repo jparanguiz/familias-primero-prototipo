@@ -6,7 +6,7 @@ import { Screen, ScreenHeader } from '@/components/Screen';
 import { Banner } from '@/components/Banner';
 import { VersionPicker, useActiveVersion } from '@/components/VersionPicker';
 import { useAppStore } from '@/store/AppStore';
-import { useVisibleZoneIds } from '@/store/useScope';
+import { useGroupScope, useVisibleZoneIds } from '@/store/useScope';
 import { formatDate } from '@/domain/format';
 import { colors, fonts, fontSize, radius, spacing } from '@/theme';
 
@@ -15,9 +15,10 @@ export default function Inscritos() {
   const { listStudents, revokeConsent } = useAppStore();
   const { active } = useActiveVersion();
   const scope = useVisibleZoneIds(active?.id ?? null);
+  const { allowStudent } = useGroupScope(active?.id ?? null);
   const [filter, setFilter] = useState<'todos' | 'conFoto' | 'pendientes'>('todos');
 
-  const views = active ? listStudents({ versionId: active.id, zoneIds: scope }) : [];
+  const views = active ? listStudents({ versionId: active.id, zoneIds: scope }).filter((v) => allowStudent(v.student)) : [];
   const filtered = views.filter((v) => {
     if (filter === 'conFoto') return v.isEnrolled;
     if (filter === 'pendientes') return !v.isEnrolled;

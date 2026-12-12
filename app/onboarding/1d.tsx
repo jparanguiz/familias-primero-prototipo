@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 
 import { Screen, FakeStatusBar } from '@/components/Screen';
 import { Card } from '@/components/Card';
+import { Banner } from '@/components/Banner';
 import { Button } from '@/components/Button';
 import { useSession } from '@/store/SessionStore';
 import { useAppStore } from '@/store/AppStore';
@@ -68,6 +69,9 @@ export default function Firmado1d() {
       <Text style={styles.lead}>Listo, {firstName} quedó inscrito/a</Text>
       <Text style={styles.sub}>Enviamos una copia al correo de {fullName || 'el tutor'}.</Text>
 
+      {student && !student.groupId ? (
+        <Banner tone="info" text="Quedó sin grupo: el coordinador de la zona lo asignará al grupo de un tutor." />
+      ) : null}
       <Card style={styles.card}>
         <Text style={styles.label}>Programa</Text>
         <Text style={styles.value}>

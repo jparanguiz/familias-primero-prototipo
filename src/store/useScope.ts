@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store/AppStore';
 import { useSession } from '@/store/SessionStore';
+import { AttendanceRecord, Student } from '@/domain/types';
 
 /**
  * Organización en la que opera el usuario actual.
@@ -36,4 +37,26 @@ export function useVisibleZoneIds(versionId: string | null): string[] {
 export function useCanTakeAttendance(): boolean {
   const { session } = useSession();
   return session?.role === 'tutor';
+}
+
+/**
+ * Qué niños y registros puede ver el usuario actual en una versión.
+ * - tutor: solo los niños de su grupo y la asistencia de su grupo
+ * - coordinador / admin / superusuario: todos los de sus zonas
+ */
+export function useGroupScope(versionId: string | null) {
+  const { session } = useSession();
+  const { groups } = useAppStore();
+  const restricted = session?.role === 'tutor' && Boolean(session.userId);
+  const myGroupIds = new Set(
+    restricted && versionId
+      ? groups.filter((g) => g.versionId === versionId && g.tutorId === session!.userId).map((g) => g.id)
+      : []
+  );
+  return {
+    /** true si el usuario solo ve a los niños de su grupo. */
+    restricted,
+    allowStudent: (s: Student): boolean => !restricted || Boolean(s.groupId && myGroupIds.has(s.groupId)),
+    allowRecord: (r: AttendanceRecord): boolean => !restricted || Boolean(r.groupId && myGroupIds.has(r.groupId)),
+  };
 }
