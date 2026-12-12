@@ -13,6 +13,7 @@ import {
   AttendanceStatus,
   Consent,
   EnrollmentChannel,
+  Group,
   Guardian,
   License,
   LicenseStatus,
@@ -34,6 +35,7 @@ import {
 import {
   SEED_ATTENDANCE,
   SEED_CONSENTS,
+  SEED_GROUPS,
   SEED_ORGS,
   SEED_STAFF_ASSIGNMENTS,
   SEED_STUDENTS,
@@ -43,6 +45,7 @@ import {
   SEED_VERSIONS,
   SEED_ZONES,
 } from '@/domain/seed';
+import { groupDisplayName, groupForNewStudent, groupOfTutor as findGroupOfTutor, syncGroups } from '@/domain/groups';
 import { LoadedState, PersistedState, SCHEMA_VERSION, migrateState } from '@/domain/migration';
 import {
   DEFAULT_CLOSE_BUSINESS_DAYS,
@@ -67,6 +70,7 @@ interface AppStoreValue {
   versions: ProgramVersion[];
   tramos: Tramo[];
   sessions: ProgramSession[];
+  groups: Group[];
   staffAssignments: StaffAssignment[];
   students: Student[];
   consents: Consent[];
@@ -80,6 +84,15 @@ interface AppStoreValue {
   getStudent: (id: string) => Student | undefined;
   getStudentByQr: (qrToken: string) => Student | undefined;
   getActiveConsent: (studentId: string) => Consent | undefined;
+  getGroup: (id: string) => Group | undefined;
+  /** Grupos de una zona en una versión (activos primero; los archivados al final). */
+  groupsOfZone: (versionId: string, zoneId: string) => Group[];
+  /** Grupo activo de un tutor en una zona y versión. */
+  groupOfTutor: (userId: string, versionId: string, zoneId: string) => Group | undefined;
+  /** Nombre para mostrar de un grupo ("Grupo de Lucía Tutora"). */
+  groupName: (groupId: string) => string;
+  /** Mueve un niño de grupo dentro de su zona (null = sin grupo). Conserva su asistencia anterior. */
+  moveStudentToGroup: (studentId: string, groupId: string | null) => void;
   getTramo: (id: string) => Tramo | undefined;
   /** Tramos de una zona en una versión, ordenados por inicio. */
   tramosOf: (versionId: string, zoneId: string) => Tramo[];
@@ -182,6 +195,7 @@ interface AppStoreValue {
     entries: { studentId: string; status: AttendanceStatus }[];
     confirmedBy: string;
     groupPhotoId?: string;
+    groupId?: string;
   }) => AttendanceRecord;
   listAttendance: (filter: { versionId?: string; zoneIds?: string[] }) => AttendanceRecord[];
   purgeExpiredPhotos: () => number;
@@ -259,14 +273,30 @@ function dedupeVersions(st: PersistedState): PersistedState {
   });
   const reTramo = <T extends { tramoId?: string }>(x: T): T =>
     x.tramoId && tramoRemap.has(x.tramoId) ? { ...x, tramoId: tramoRemap.get(x.tramoId) } : x;
+  // Grupos repetidos (mismo tutor, zona y versión) tras unir versiones.
+  const groupRemap = new Map<string, string>();
+  const seenGroup = new Map<string, string>();
+  const groups: Group[] = [];
+  st.groups.map(re).forEach((g) => {
+    const key = `${g.versionId}|${g.zoneId}|${g.tutorId}`;
+    const first = seenGroup.get(key);
+    if (first) groupRemap.set(g.id, first);
+    else {
+      seenGroup.set(key, g.id);
+      groups.push(g);
+    }
+  });
+  const reGroup = <T extends { groupId?: string | null }>(x: T): T =>
+    x.groupId && groupRemap.has(x.groupId) ? { ...x, groupId: groupRemap.get(x.groupId) } : x;
   return {
     ...st,
     versions: st.versions.filter((v) => !remap.has(v.id)),
+    groups,
     tramos,
     sessions: uniq(st.sessions.map(re).map(reTramo), (x) => x.id),
     staffAssignments: uniq(st.staffAssignments.map(re).map(reTramo), (a) => `${a.tramoId}|${a.userId}`),
-    students: st.students.map(re),
-    attendance: st.attendance.map(re).map(reTramo),
+    students: st.students.map(re).map(reGroup),
+    attendance: st.attendance.map(re).map(reTramo).map(reGroup),
   };
 }
 
@@ -278,15 +308,30 @@ const initialState: PersistedState = {
   schemaVersion: SCHEMA_VERSION,
   tramos: SEED_TRAMOS,
   sessions: SEED_SESSIONS,
+  groups: SEED_GROUPS,
   staffAssignments: SEED_STAFF_ASSIGNMENTS,
   students: SEED_STUDENTS,
   consents: SEED_CONSENTS,
   attendance: SEED_ATTENDANCE,
 };
 
+/** Pone los grupos al día tras un cambio en las asignaciones de equipo (reglas D3). */
+function withGroups(prev: PersistedState, next: PersistedState): PersistedState {
+  const slice = syncGroups(
+    { users: prev.users, staffAssignments: prev.staffAssignments },
+    { users: next.users, staffAssignments: next.staffAssignments, groups: next.groups, students: next.students, attendance: next.attendance }
+  );
+  return slice.groups === next.groups && slice.students === next.students ? next : { ...next, groups: slice.groups, students: slice.students };
+}
+
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<PersistedState>(initialState);
+  /** setState para cambios que pueden alterar quién atiende cada zona: reajusta los grupos. */
+  const setStateG = useCallback(
+    (fn: (prev: PersistedState) => PersistedState) => setState((prev) => withGroups(prev, fn(prev))),
+    []
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -357,6 +402,37 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     (studentId: string) => state.consents.find((c) => c.studentId === studentId && !c.revokedAt),
     [state.consents]
   );
+  const getGroup = useCallback((id: string) => state.groups.find((g) => g.id === id), [state.groups]);
+  const groupsOfZone = useCallback(
+    (versionId: string, zoneId: string) =>
+      state.groups
+        .filter((g) => g.versionId === versionId && g.zoneId === zoneId)
+        .sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name, 'es')),
+    [state.groups]
+  );
+  const groupOfTutor = useCallback(
+    (userId: string, versionId: string, zoneId: string) => findGroupOfTutor(state.groups, versionId, zoneId, userId),
+    [state.groups]
+  );
+  const groupName = useCallback(
+    (groupId: string) => {
+      const g = state.groups.find((x) => x.id === groupId);
+      return g ? groupDisplayName(g, state.users) : 'Sin grupo';
+    },
+    [state.groups, state.users]
+  );
+  const moveStudentToGroup = useCallback((studentId: string, groupId: string | null) => {
+    setState((prev) => {
+      const student = prev.students.find((x) => x.id === studentId);
+      if (!student) return prev;
+      // Solo a un grupo activo de la misma zona y versión del niño.
+      if (groupId) {
+        const g = prev.groups.find((x) => x.id === groupId);
+        if (!g || g.archived || g.zoneId !== student.zoneId || g.versionId !== student.versionId) return prev;
+      }
+      return { ...prev, students: prev.students.map((x) => (x.id === studentId ? { ...x, groupId } : x)) };
+    });
+  }, []);
   const getTramo = useCallback((id: string) => state.tramos.find((t) => t.id === id), [state.tramos]);
   const tramosOf = useCallback(
     (versionId: string, zoneId: string) =>
@@ -484,7 +560,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const changeUserRole = useCallback((userId: string, role: StaffRole) => {
-    setState((prev) => ({
+    setStateG((prev) => ({
       ...prev,
       users: prev.users.map((u) => (u.id === userId ? { ...u, role } : u)),
     }));
@@ -520,7 +596,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const removeUser = useCallback((userId: string) => {
-    setState((prev) => ({
+    setStateG((prev) => ({
       ...prev,
       users: prev.users.filter((u) => u.id !== userId),
       staffAssignments: prev.staffAssignments.filter((a) => a.userId !== userId),
@@ -627,7 +703,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       const current = state.tramos.find((t) => t.id === id);
       if (!current) return { error: 'No se encontró el tramo.' };
       if (isTramoStarted(current)) return { error: 'El tramo ya inició: no se puede eliminar.' };
-      setState((prev) => ({
+      setStateG((prev) => ({
         ...prev,
         tramos: prev.tramos.filter((t) => t.id !== id),
         sessions: prev.sessions.filter((x) => x.tramoId !== id),
@@ -639,7 +715,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const detachZoneFromVersion = useCallback((versionId: string, zoneId: string) => {
-    setState((prev) => {
+    setStateG((prev) => {
       const ids = new Set(prev.tramos.filter((t) => t.versionId === versionId && t.zoneId === zoneId).map((t) => t.id));
       return {
         ...prev,
@@ -686,7 +762,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const assignStaff = useCallback((tramoId: string, userId: string) => {
-    setState((prev) => {
+    setStateG((prev) => {
       const t = prev.tramos.find((x) => x.id === tramoId);
       if (!t) return prev;
       if (prev.staffAssignments.some((a) => a.tramoId === tramoId && a.userId === userId)) return prev;
@@ -701,7 +777,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const unassignStaff = useCallback((tramoId: string, userId: string) => {
-    setState((prev) => ({
+    setStateG((prev) => ({
       ...prev,
       staffAssignments: prev.staffAssignments.filter((a) => !(a.tramoId === tramoId && a.userId === userId)),
     }));
@@ -719,7 +795,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         (a) => a.tramoId === previous.id && !state.staffAssignments.some((b) => b.tramoId === tramoId && b.userId === a.userId)
       );
       if (toCopy.length === 0) return 0;
-      setState((prev) => ({
+      setStateG((prev) => ({
         ...prev,
         staffAssignments: [
           ...prev.staffAssignments,
@@ -756,6 +832,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       versionId: args.versionId,
       zoneId: args.zoneId,
       qrToken: `FP-${args.versionId}-${uid('S')}`,
+      groupId: groupForNewStudent(state.groups, args.versionId, args.zoneId, args.enrolledByUserId),
       referencePhotoId: args.referencePhotoId,
       enrollmentChannel: args.enrollmentChannel,
       enrolledByUserId: args.enrolledByUserId,
@@ -763,7 +840,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     };
     setState((prev) => ({ ...prev, students: [...prev.students, student] }));
     return student;
-  }, []);
+  }, [state.groups]);
 
   const signConsent: AppStoreValue['signConsent'] = useCallback(({ studentId, guardian, signaturePng }) => {
     const consent: Consent = {
@@ -798,7 +875,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---- Asistencia ----
   const confirmAttendance: AppStoreValue['confirmAttendance'] = useCallback(
-    ({ versionId, zoneId, entries, confirmedBy, groupPhotoId }) => {
+    ({ versionId, zoneId, entries, confirmedBy, groupPhotoId, groupId }) => {
       const now = new Date().toISOString();
       const day = localDayKey(now);
       const tramo = tramoOfDate(state.tramos.filter((t) => t.versionId === versionId && t.zoneId === zoneId), day);
@@ -810,6 +887,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         zoneId,
         tramoId: tramo?.id,
         sessionId: session?.id,
+        groupId,
         entries,
         confirmedBy,
         confirmedAt: now,
@@ -857,6 +935,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       versions: state.versions,
       tramos: state.tramos,
       sessions: state.sessions,
+      groups: state.groups,
       staffAssignments: state.staffAssignments,
       students: state.students,
       consents: state.consents,
@@ -868,6 +947,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       getStudent,
       getStudentByQr,
       getActiveConsent,
+      getGroup,
+      groupsOfZone,
+      groupOfTutor,
+      groupName,
+      moveStudentToGroup,
       getTramo,
       tramosOf,
       sessionsOfTramo,
@@ -922,6 +1006,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       getStudent,
       getStudentByQr,
       getActiveConsent,
+      getGroup,
+      groupsOfZone,
+      groupOfTutor,
+      groupName,
+      moveStudentToGroup,
       getTramo,
       tramosOf,
       sessionsOfTramo,

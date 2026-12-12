@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { Banner } from '@/components/Banner';
 import { useActiveVersion } from '@/components/VersionPicker';
 import { useAppStore } from '@/store/AppStore';
+import { useSession } from '@/store/SessionStore';
 import { useAttendanceFlow } from '@/store/AttendanceFlow';
 import { useCanTakeAttendance, useVisibleZoneIds } from '@/store/useScope';
 import { simulateRecognition } from '@/domain/faceRecognition';
@@ -35,7 +36,8 @@ function DetectionOverlay() {
 
 export default function FotoCurso() {
   const router = useRouter();
-  const { getZone, listStudents } = useAppStore();
+  const { getZone, listStudents, groupOfTutor } = useAppStore();
+  const { session } = useSession();
   const { active } = useActiveVersion();
   const { setTarget, setResult } = useAttendanceFlow();
   const canTake = useCanTakeAttendance();
@@ -61,9 +63,13 @@ export default function FotoCurso() {
     );
   }
 
+  // El tutor pasa asistencia solo a los niños de su grupo en la zona.
+  const myGroup = active && zoneId && session?.userId ? groupOfTutor(session.userId, active.id, zoneId) : undefined;
   const enrolled =
-    active && zoneId
-      ? listStudents({ versionId: active.id, zoneIds: [zoneId] }).filter((v) => v.isEnrolled)
+    active && zoneId && myGroup
+      ? listStudents({ versionId: active.id, zoneIds: [zoneId] }).filter(
+          (v) => v.isEnrolled && v.student.groupId === myGroup.id
+        )
       : [];
 
   const useRealCamera = Platform.OS !== 'web' && permission?.granted === true;
@@ -126,8 +132,10 @@ export default function FotoCurso() {
         </View>
       </View>
 
-      {enrolled.length === 0 ? (
-        <Banner tone="warning" text="No hay niños con foto de referencia en esta zona. Inscribe al menos uno." />
+      {zoneId && !myGroup ? (
+        <Banner tone="warning" text="No tienes un grupo en esta zona. Pídele al coordinador que te asigne a ella." />
+      ) : enrolled.length === 0 ? (
+        <Banner tone="warning" text="No hay niños con foto de referencia en tu grupo de esta zona. Inscribe al menos uno o pide al coordinador que te asigne niños." />
       ) : null}
 
       {Platform.OS !== 'web' && !permission?.granted ? (

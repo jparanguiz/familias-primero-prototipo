@@ -15,7 +15,7 @@ import { colors, fonts, fontSize, radius, spacing } from '@/theme';
 export default function Revision() {
   const router = useRouter();
   const { session } = useSession();
-  const { getStudent, getUser, confirmAttendance } = useAppStore();
+  const { getStudent, getUser, confirmAttendance, groupOfTutor } = useAppStore();
   const { versionId, zoneId, detectedCount, entries, unassigned, toggleStatus, assignUnidentified, reset, photoTaken } =
     useAttendanceFlow();
 
@@ -69,6 +69,7 @@ export default function Revision() {
       zoneId,
       entries: entries.map((e) => ({ studentId: e.studentId, status: e.status })),
       confirmedBy,
+      groupId: session?.userId ? groupOfTutor(session.userId, versionId, zoneId)?.id : undefined,
     });
     setSavedUntil(record.photoRetainedUntil ?? null);
     setConfirmed(true);

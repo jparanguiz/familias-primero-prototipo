@@ -89,6 +89,13 @@ como si fuera su administrador.
 - **Asignación de staff** (`StaffAssignment`): tutores y coordinadores se asignan **por
   tramo**. El coordinador solo puede cambiarla en tramos que no han iniciado; después, solo
   el administrador o el superusuario.
+- **Grupo** (`Group`): conjunto de niños de una zona a cargo de un tutor en una versión. Cada
+  tutor asignado a una zona tiene su grupo (con un solo tutor, un grupo único con todos los
+  niños). Al llegar un segundo tutor se crea un grupo vacío y el coordinador reparte los niños;
+  al salir un tutor su grupo se elimina (sin asistencia) o se archiva (con asistencia) y, si
+  queda un solo grupo, los niños pasan a él; si quedan varios, quedan **sin grupo** y no
+  aparecen en ninguna lista de asistencia hasta que el coordinador los reasigne. El tutor pasa
+  asistencia y ve solo a los niños de su grupo; coordinador y administrador ven todos.
 - Seguimiento y monitoreo cuentan como días del programa los de todos los tramos de la zona.
   La retención de la foto se calcula contra el fin del tramo del registro.
 - **Foto del niño**: se sube en el onboarding (junto con nombre, fecha de nacimiento,

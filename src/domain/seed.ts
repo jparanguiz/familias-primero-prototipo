@@ -2,6 +2,7 @@ import {
   AttendanceRecord,
   AttendanceStatus,
   Consent,
+  Group,
   Organization,
   ProgramVersion,
   ProgramSession,
@@ -11,6 +12,7 @@ import {
   User,
   Zone,
 } from './types';
+import { groupIdFor, syncGroups } from './groups';
 import { DEFAULT_BASE_END, DEFAULT_BASE_START, DEFAULT_CLOSE_BUSINESS_DAYS, generateSessions } from './tramos';
 import { hashPassword } from './auth';
 
@@ -172,7 +174,14 @@ const STUDENTS_Z2: Student[] = NAMES_Z2.map((name, i) => {
   };
 });
 
-export const SEED_STUDENTS: Student[] = [...STUDENTS_Z1, ...STUDENTS_Z2];
+const RAW_STUDENTS: Student[] = [...STUDENTS_Z1, ...STUDENTS_Z2];
+// Grupos de ejemplo: cada tutor asignado a una zona tiene su grupo (reglas de groups.ts).
+const SEEDED_GROUPS = syncGroups(
+  { users: SEED_USERS, staffAssignments: [] },
+  { users: SEED_USERS, staffAssignments: SEED_STAFF_ASSIGNMENTS, groups: [], students: RAW_STUDENTS, attendance: [] }
+);
+export const SEED_STUDENTS: Student[] = SEEDED_GROUPS.students;
+export const SEED_GROUPS: Group[] = SEEDED_GROUPS.groups;
 
 export const SEED_CONSENTS: Consent[] = [...STUDENTS_Z1.slice(0, 20), ...STUDENTS_Z2].map((s, i) => ({
   id: `c_${s.id}`,
@@ -203,7 +212,8 @@ function seedDay(
   shift: number,
   confirmedBy: string,
   retainedUntil: string,
-  tramoId: string
+  tramoId: string,
+  groupId: string
 ): AttendanceRecord {
   const n = zoneStudents.length;
   const entries = zoneStudents.map((s, i) => ({
@@ -218,6 +228,7 @@ function seedDay(
     zoneId,
     tramoId,
     sessionId: `ses_${tramoId}_${day}`,
+    groupId,
     entries,
     confirmedBy,
     confirmedAt: at,
@@ -235,9 +246,9 @@ const Z2_SHIFT = [0, 4, 7];
 
 export const SEED_ATTENDANCE: AttendanceRecord[] = [
   ...Z1_DAYS.map((d, i) =>
-    seedDay('z1', STUDENTS_Z1, d, Z1_ABSENT[i], Z1_SHIFT[i], 'Pedro Tutor', '2027-02-22T00:00:00.000Z', 'za1')
+    seedDay('z1', STUDENTS_Z1, d, Z1_ABSENT[i], Z1_SHIFT[i], 'Pedro Tutor', '2027-02-22T00:00:00.000Z', 'za1', groupIdFor(SEED_VERSION.id, 'z1', 'u-tutor1'))
   ),
   ...Z2_DAYS.map((d, i) =>
-    seedDay('z2', STUDENTS_Z2, d, Z2_ABSENT[i], Z2_SHIFT[i], 'Lucía Tutora', '2027-02-28T00:00:00.000Z', 'za2')
+    seedDay('z2', STUDENTS_Z2, d, Z2_ABSENT[i], Z2_SHIFT[i], 'Lucía Tutora', '2027-02-28T00:00:00.000Z', 'za2', groupIdFor(SEED_VERSION.id, 'z2', 'u-tutor2'))
   ),
 ];
