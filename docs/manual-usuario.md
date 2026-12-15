@@ -100,11 +100,14 @@ Hay dos formas:
 
 En ambas formas igual se piden la región y comuna del niño, y los pasos 4 a 10 de la sección anterior, salvo la elección de zona.
 
+### Sesiones de hoy
+En tu inicio, **Sesiones de hoy** lista las sesiones que tienes en el día, de todas tus organizaciones: horario, zona, tu grupo y su estado (**Pendiente** o **Registrada**). Al tocar una sesión se abre **Pasar asistencia** en esa zona, cambiando de organización si hace falta. Si no tienes sesiones hoy, el inicio lo indica y puedes pasar asistencia eligiendo la zona manualmente.
+
 ### Tu grupo
 Pasas asistencia y ves (Inscritos, Monitoreo, Seguimiento y fichas) **solo a los niños de tu grupo** en cada zona. Si no tienes grupo en una zona, la app te lo indica.
 
 ### Pasar asistencia (foto)
-1. Toca **Pasar asistencia (foto)** y confirma la zona.
+1. Toca **Pasar asistencia (foto)**. La app preselecciona la sesión en curso o, si no hay, la próxima del día; con varias sesiones puedes cambiar de una a otra o elegir **Otra zona…**.
 2. Toma una **foto del grupo**.
 3. La app reconoce a los niños inscritos en esa zona y versión. La cantidad de presentes no puede superar los **rostros detectados** en la foto.
 4. En **Revisar resultados** puedes cambiar cada niño entre Presente y Ausente, y asignar rostros que no se identificaron.
