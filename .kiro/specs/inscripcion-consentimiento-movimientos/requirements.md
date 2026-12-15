@@ -58,3 +58,46 @@ Estado actual en el código:
 8. La baja NO DEBERÁ revocar el consentimiento. La revocación sigue siendo un flujo aparte, iniciado por el apoderado.
 9. Seguimiento y monitoreo DEBERÁN mostrar los días posteriores a la baja como "dado de baja", y no como ausente ni como "sin registro".
 10. El sistema DEBERÁ registrar quién solicitó, quién aprobó y cuándo, en cada movimiento.
+
+## Decisiones acordadas
+
+Respuestas del Product Owner a las preguntas de alcance. Prevalecen sobre los criterios anteriores si hay diferencia.
+
+### D1. Orden de implementación y bandeja
+
+- Primero se implementa el spec `asistencia-control-y-fotos`, por ser lo crítico para el piloto. **Este spec no se implementa hasta que ese spec esté mergeado.**
+- La bandeja del Coordinador la construye el spec de asistencia, con un solo modelo de pendiente con tipo (revisión de asistencia, corrección, baja, cambio de zona). La fase C de este spec la reutiliza y agrega los tipos baja y cambio de zona.
+
+### D2. Política de privacidad por organización
+
+- Cada organización tiene su política. La de la Fundación es la que viene por defecto.
+- Por organización se configuran: URL pública, URL del PDF y versión vigente.
+- El texto de `privacyPolicy.ts` es el de la Fundación. Si la organización usa la política por defecto, la app muestra ese texto, como hoy. Si configuró la suya, la app muestra el enlace a su URL y no el texto de la Fundación.
+- `Consent` guarda la versión **y la organización** de la política aceptada.
+- La configura el Superusuario. El Administrador de la organización puede verla, pero no editarla.
+
+### D3. PDF
+
+Se ofrece una URL configurable del PDF alojado. No se agrega ninguna librería para generar PDF.
+
+### D4. Consentimiento al cambiar de zona
+
+- El consentimiento sigue vigente, porque es para el programa y no para la zona. No se pide una firma nueva.
+- Al aprobar el cambio de zona, la evidencia del consentimiento registra la zona anterior, la zona nueva, la fecha efectiva y quién lo aprobó.
+
+### D5. Quién aprueba un cambio de zona
+
+- Aprueba el Coordinador de la zona de origen.
+- El Coordinador de la zona de destino solo ve el aviso del niño "sin grupo", si la zona tiene varios grupos.
+- Un Coordinador puede mover a un niño directamente a una zona que no coordina, siempre dentro de la misma versión y organización.
+
+### D6. Fecha efectiva de la baja
+
+- Se permiten fechas pasadas, pero no anteriores a la última sesión en que el niño quedó presente.
+- Los "ausente" posteriores a la fecha efectiva se muestran como "dado de baja".
+- Se permiten fechas futuras: el niño sigue en las listas hasta esa fecha.
+
+### Supuestos aceptados
+
+- Los consentimientos antiguos quedan con "versión de política sin registrar" y aparecen en la lista de consentimientos con política anterior, solo para identificarlos. No se exige firmar de nuevo.
+- Los respaldos de identidad se guardan mientras el consentimiento esté vigente. Se agrega a la lista de pendientes para la Fundación en el README, para que lo incluya en su política.

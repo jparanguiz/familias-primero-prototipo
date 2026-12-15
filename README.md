@@ -221,4 +221,5 @@ panel. Columnas reconocidas (sin distinguir mayúsculas/acentos):
 - Firma electrónica avanzada (Ley 19.799) vs. la firma simple actual.
 - Verificación real de identidad (ClaveÚnica / Registro Civil).
 - Servicio de reconocimiento facial y alojamiento de datos de menores.
+- **Para la Fundación (política de privacidad):** incluir el tratamiento de los **respaldos de identidad** del apoderado (certificado de nacimiento, poder notarial, documentos de otros países), que se guardarán mientras el consentimiento esté vigente. Hoy la política no los menciona.
 - Inicio de sesión real por usuario y clave.
