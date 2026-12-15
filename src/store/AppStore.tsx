@@ -212,6 +212,8 @@ interface AppStoreValue {
     confirmedBy: string;
     groupPhotoId?: string;
     groupId?: string;
+    /** Sesión elegida al pasar asistencia. Si no viene (zona elegida a mano), se calcula por la fecha. */
+    sessionId?: string;
   }) => AttendanceRecord;
   listAttendance: (filter: { versionId?: string; zoneIds?: string[] }) => AttendanceRecord[];
   purgeExpiredPhotos: () => number;
@@ -969,11 +971,17 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---- Asistencia ----
   const confirmAttendance: AppStoreValue['confirmAttendance'] = useCallback(
-    ({ versionId, zoneId, entries, confirmedBy, groupPhotoId, groupId }) => {
+    ({ versionId, zoneId, entries, confirmedBy, groupPhotoId, groupId, sessionId }) => {
       const now = new Date().toISOString();
       const day = localDayKey(now);
-      const tramo = tramoOfDate(state.tramos.filter((t) => t.versionId === versionId && t.zoneId === zoneId), day);
-      const session = tramo ? state.sessions.find((x) => x.tramoId === tramo.id && x.date === day) : undefined;
+      // Con sesión elegida se usa esa sesión y su tramo; solo sin ella se calcula por la fecha.
+      const chosen = sessionId
+        ? state.sessions.find((x) => x.id === sessionId && x.versionId === versionId && x.zoneId === zoneId)
+        : undefined;
+      const tramo = chosen
+        ? state.tramos.find((t) => t.id === chosen.tramoId)
+        : tramoOfDate(state.tramos.filter((t) => t.versionId === versionId && t.zoneId === zoneId), day);
+      const session = chosen ?? (tramo ? state.sessions.find((x) => x.tramoId === tramo.id && x.date === day) : undefined);
       const record: AttendanceRecord = {
         id: uid('att'),
         date: now,

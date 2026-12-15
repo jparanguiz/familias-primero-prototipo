@@ -45,7 +45,8 @@ export function sessionsForTutorOn(date: string, userId: string, data: SessionsD
       (g) => g.versionId === s.versionId && g.zoneId === s.zoneId && g.tutorId === userId && !g.archived
     );
     const tutor = data.users.find((u) => u.id === group?.tutorId);
-    const registered = data.attendance.some((r) => r.sessionId === s.id && (!group || r.groupId === group.id));
+    // Sin grupo en la zona no hay nada que registrar: queda pendiente y no toma el registro de otro grupo.
+    const registered = group ? data.attendance.some((r) => r.sessionId === s.id && r.groupId === group.id) : false;
     out.push({
       sessionId: s.id,
       tramoId: s.tramoId,
@@ -67,7 +68,8 @@ export function sessionsForTutorOn(date: string, userId: string, data: SessionsD
 
 /**
  * Sesión que corresponde ahora: la que está en curso; si no hay, la próxima del día;
- * si ya pasaron todas, la última (la asistencia sigue abierta hasta su fecha de cierre).
+ * si ya pasaron todas, la última pendiente y, si no queda ninguna, la última del día
+ * (la asistencia sigue abierta hasta su fecha de cierre).
  */
 export function pickCurrentSession(sessions: TutorSessionView[], nowTime: string): TutorSessionView | undefined {
   if (sessions.length === 0) return undefined;
@@ -75,6 +77,7 @@ export function pickCurrentSession(sessions: TutorSessionView[], nowTime: string
   return (
     sorted.find((s) => s.startTime <= nowTime && nowTime < s.endTime) ??
     sorted.find((s) => s.startTime > nowTime) ??
+    [...sorted].reverse().find((s) => s.status === 'pendiente') ??
     sorted[sorted.length - 1]
   );
 }

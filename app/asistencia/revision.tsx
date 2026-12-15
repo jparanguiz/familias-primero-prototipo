@@ -16,7 +16,7 @@ export default function Revision() {
   const router = useRouter();
   const { session } = useSession();
   const { getStudent, getUser, confirmAttendance, groupOfTutor } = useAppStore();
-  const { versionId, zoneId, detectedCount, entries, unassigned, toggleStatus, assignUnidentified, reset, photoTaken } =
+  const { versionId, zoneId, sessionId, detectedCount, entries, unassigned, toggleStatus, assignUnidentified, reset, photoTaken } =
     useAttendanceFlow();
 
   const [assignOpen, setAssignOpen] = useState(false);
@@ -69,6 +69,7 @@ export default function Revision() {
       zoneId,
       entries: entries.map((e) => ({ studentId: e.studentId, status: e.status })),
       confirmedBy,
+      sessionId: sessionId ?? undefined,
       groupId: session?.userId ? groupOfTutor(session.userId, versionId, zoneId)?.id : undefined,
     });
     setSavedUntil(record.photoRetainedUntil ?? null);
