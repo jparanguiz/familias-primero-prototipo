@@ -101,3 +101,19 @@ Se ofrece una URL configurable del PDF alojado. No se agrega ninguna librería p
 
 - Los consentimientos antiguos quedan con "versión de política sin registrar" y aparecen en la lista de consentimientos con política anterior, solo para identificarlos. No se exige firmar de nuevo.
 - Los respaldos de identidad se guardan mientras el consentimiento esté vigente. Se agrega a la lista de pendientes para la Fundación en el README, para que lo incluya en su política.
+
+### D7. Fecha mínima de la baja
+
+La fecha efectiva de una baja no puede ser anterior al **día siguiente a la última sesión en que el niño quedó presente**.
+
+### D8. Documento del apoderado
+
+- `Guardian.run` pasa a `Guardian.docNumber`, junto con `Guardian.docType`.
+- **No se toca `Student.run`:** el RUN del niño se mantiene igual.
+- Todos los lugares que leen el documento del apoderado deben mostrar el tipo y el número: ficha, contacto, exportación CSV (si la hay), datos de ejemplo y evidencia de la firma.
+
+### D9. Estados "dado de baja" y "trasladado"
+
+- Existe el estado "trasladado" para los días posteriores a un cambio de zona, además de "dado de baja".
+- En la zona de destino, los días anteriores al cambio siguen como "no enrolado", igual que hoy.
+- "Dado de baja" y "trasladado" **no cuentan como días evaluados** en el % de asistencia, y aparecen como tales en la exportación CSV.

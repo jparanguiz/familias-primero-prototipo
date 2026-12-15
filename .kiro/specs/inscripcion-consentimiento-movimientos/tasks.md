@@ -36,7 +36,7 @@ Rama: `identificacion-apoderado`. Después de A.
   - [ ] B1.3 Verificar con un script: cédula con RUN válido e inválido, pasaporte con número libre, tipo no aceptado, respaldos exigidos faltantes y completos, organización sin configuración (solo cédula chilena). _R2.3–R2.7_
 - [ ] B2. Migración y store
   - [ ] B2.1 Paso de migración: `Guardian.run` → `docNumber` y `docType = 'cedula_chilena'` en todos los consentimientos. Idempotente. _R2.8_
-  - [ ] B2.2 Renombrar en `ConsentFlow`, 1b, 1c, la ficha, `document.ts` y los datos de ejemplo. _Dis 4_
+  - [ ] B2.2 Renombrar y revisar **todos** los lugares que leen el documento del apoderado, para que muestren tipo y número: ficha (datos y contacto), `ConsentFlow`, 1b, 1c (subtítulo y evidencia), 1d, `document.ts`, datos de ejemplo y `withSeedContacts`; verificar que ninguna exportación CSV lo incluya o, si lo incluye, que use dos columnas. **No tocar `Student.run`** (el RUN del niño). Buscar con `grep` que no quede ningún `guardian.run`. _Dis 4, D8_
   - [ ] B2.3 Store: `setGuardianIdConfig(orgId, config)` y `signConsent` guarda tipo de documento y respaldos. _R2.2, R2.6_
 - [ ] B3. Pantallas
   - [ ] B3.1 Superusuario: sección "Identificación del apoderado" en el detalle de la organización (tipos aceptados y respaldos por tipo). _R2.2_
@@ -56,7 +56,7 @@ Rama: `bajas-y-cambios-de-zona`. Después de B y con el spec de asistencia merge
   - [ ] C1.1 `types.ts`: `Student.leftOn` y `zoneHistory`, `Consent.zoneChanges`, y los dos tipos nuevos de pendiente con sus `payload`. _R3.1, R3.6, R3.7, R3.10, D4_
   - [ ] C1.2 Crear `src/domain/movements.ts` con `isActiveOn`, `minBajaDate`, `validateMovement`, `canResolve`, `applyBaja`, `applyCambioZona` y `applyDueMovements`. _R3.1–R3.8, D4, D5, D6_
   - [ ] C1.3 Verificar con un script:
-    - baja con fecha pasada, de hoy y futura, y fecha anterior a la mínima;
+    - baja con fecha pasada, de hoy y futura, y fecha anterior a la mínima (día siguiente a la última sesión presente, D7);
     - cambio de zona hacia una zona con un grupo, con varios y sin grupos;
     - destino fuera de la versión u organización, y solicitud duplicada;
     - quién puede resolver: Coordinador de origen sí, de destino no, quien la creó no;
@@ -72,9 +72,10 @@ Rama: `bajas-y-cambios-de-zona`. Después de B y con el spec de asistencia merge
   - [ ] C3.3 Inicio del tutor: bloque "Mis solicitudes" con pendientes y rechazadas con su motivo. _R3.3_
   - [ ] C3.4 Listas de asistencia, Inscritos (etiqueta y filtro "Dados de baja") y conteos del Coordinador usan `isActiveOn`. _R3.5, R3.6_
 - [ ] C4. Reportes
-  - [ ] C4.1 `monitor.ts`: estados de celda `dado-de-baja` y `trasladado`; la matriz de una zona incluye a los niños que pasaron por ella. _R3.7, R3.9_
-  - [ ] C4.2 `attendanceStats.ts` y `seguimiento.tsx`: las marcas posteriores a la baja o a la salida de la zona no entran en los evaluados; "Total de niños" cuenta solo activos. _R3.9_
-  - [ ] C4.3 CSV de monitoreo con los nuevos estados. _R3.9_
+  - [ ] C4.1 `monitor.ts`: estados de celda `dado-de-baja` y `trasladado`; la matriz de una zona incluye a los niños que pasaron por ella; en la zona de destino, los días anteriores al cambio siguen como `no-enrolado`. Ninguno de los dos estados cuenta como sesión evaluada. _R3.7, R3.9, D9_
+  - [ ] C4.2 `attendanceStats.ts` y `seguimiento.tsx`: las marcas posteriores a la baja o a la salida de la zona no entran en los evaluados; "Total de niños" cuenta solo activos. _R3.9, D9_
+  - [ ] C4.3 CSV de monitoreo: celdas "Dado de baja" y "Trasladado", excluidas del cálculo del % de cada fila. _R3.9, D9_
+  - [ ] C4.4 Verificar con un script: baja con marcas "ausente" posteriores (no cuentan), traslado a una zona con y sin días anteriores (en la zona de destino quedan "no enrolado"), y que el % no cambia por los días de baja o traslado. _D9_
 - [ ] C5. Documentación y entrega
   - [ ] C5.1 Manual de usuario y README; `tsc`, `expo export`, PR "Bajas y cambios de zona", merge, deploy en verde, revisión del sitio. Reportar y cerrar el spec.
 
