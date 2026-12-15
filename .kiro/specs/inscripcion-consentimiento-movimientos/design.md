@@ -25,7 +25,7 @@ Tres cambios independientes entre sí, entregados en fases con su propio PR y en
 | 1 | La política se resuelve con una función pura `resolvePolicy(org, orgs)` | Un solo lugar decide si aplica el texto de la Fundación o la política propia |
 | 2 | `Consent` guarda `policyOrgId` y `policyVersion` | D2: versión y organización de la política aceptada |
 | 3 | Para la política por defecto, la versión es la del texto incorporado (`PRIVACY_POLICY_VERSION`); la "versión vigente" configurable solo aplica a políticas propias | La versión del texto por defecto va con el texto: no puede divergir del código |
-| 4 | `Guardian.run` pasa a `Guardian.docNumber`, más `Guardian.docType` | Con pasaporte u otros documentos, el campo "run" miente |
+| 4 | `Guardian.run` pasa a `Guardian.docNumber`, más `Guardian.docType`. **`Student.run` no se toca** (D8) | Con pasaporte u otros documentos, el campo "run" miente; el RUN del niño sigue igual |
 | 5 | Los respaldos se guardan en `Consent.backups` | Son evidencia de la firma (R2.6) y viven lo mismo que el consentimiento |
 | 6 | Bajas y cambios de zona son pendientes de la bandeja con tipo `baja` y `cambio_zona` | D1: un solo modelo de pendiente con tipo |
 | 7 | La baja se **deriva** de `Student.leftOn` (fecha), sin tareas programadas | Una fecha futura es válida: el niño sigue activo hasta esa fecha sin ningún proceso |
@@ -122,7 +122,21 @@ missingBackups(org, type, attached: BackupKind[]): BackupKind[]
 
 ### Migración
 
-`Guardian.run` → `Guardian.docNumber`, `Guardian.docType = 'cedula_chilena'` en todos los consentimientos existentes. `ConsentFlow`, 1b, 1c, la ficha y los datos de ejemplo se ajustan al nombre nuevo.
+`Guardian.run` → `Guardian.docNumber`, `Guardian.docType = 'cedula_chilena'` en todos los consentimientos existentes. `Student.run` queda como está.
+
+Lugares que leen el documento del apoderado y que deben mostrar **tipo y número** (D8):
+
+| Lugar | Hoy | Cambio |
+|---|---|---|
+| `app/ficha.tsx` (datos y contacto del apoderado) | fila "RUN" con `guardian.run` | fila con el nombre del tipo ("Cédula chilena", "Pasaporte"…) y el número |
+| `app/onboarding/1b.tsx` | campo RUN y `ConsentFlow.run` | tipo + número; `ConsentFlow` guarda `docType` y `docNumber` |
+| `app/onboarding/1c.tsx` | subtítulo "Firmas como … · RUN" y `signConsent({ guardian: { run, … } })` | tipo y número en el subtítulo y en la evidencia |
+| `app/onboarding/1d.tsx` | tarjeta "Firmado por … · RUN" | tipo y número |
+| `src/domain/document.ts` (texto del consentimiento) | habla de "RUN" | "documento de identidad" |
+| `src/domain/seed.ts` y `withSeedContacts` en `AppStore.tsx` | `guardian.run` | `docType` y `docNumber` |
+| Exportaciones CSV | ninguna exporta hoy el documento del apoderado | se verifica; si alguna lo incluye, usa dos columnas (tipo y número) |
+
+Los consentimientos migrados y los datos de ejemplo quedan con "cédula chilena".
 
 ### Nota de datos personales
 
@@ -187,8 +201,9 @@ applyDueMovements(state, today): state                // aplica los cambios de z
 - **Listas de asistencia** (`foto.tsx`, `revision.tsx`): solo niños con `isActiveOn(hoy)` (o `isActiveOn(fecha de la sesión)` cuando el spec de asistencia permita registrar sesiones de días anteriores).
 - **Grupos:** `groupWarnings` y los conteos del Coordinador no cuentan niños dados de baja.
 - **Inscritos:** los dados de baja se muestran con la etiqueta "Baja el dd mmm" y un filtro propio; no aparecen en el filtro "Todos".
-- **Monitoreo** (`monitor.ts`): nuevos estados de celda `dado-de-baja` (días desde `leftOn`) y `trasladado` (días posteriores a salir de la zona). Ninguno cuenta como ausente ni como "sin registro". La matriz de una zona incluye también a los niños que pasaron por ella (`zoneHistory`).
+- **Monitoreo** (`monitor.ts`): nuevos estados de celda `dado-de-baja` (días desde `leftOn`) y `trasladado` (días posteriores a salir de la zona). Ninguno cuenta como ausente ni como "sin registro", y ninguno cuenta como día evaluado (D9). La matriz de una zona incluye también a los niños que pasaron por ella (`zoneHistory`). **En la zona de destino, los días anteriores al cambio siguen como "no enrolado"** (D9), igual que hoy con la inscripción tardía.
 - **Seguimiento** (`attendanceStats.ts`): las marcas de un niño desde su `leftOn` o su salida de la zona no entran en los evaluados, y "Total de niños" cuenta solo a los activos hoy en la zona.
+- **Exportación CSV:** las celdas aparecen como "Dado de baja" y "Trasladado" (junto a Presente, Ausente, No enrolado y Sin registro), y el cálculo del % de cada fila las excluye de las sesiones evaluadas.
 - **Ficha:** historial de movimientos del niño; botones "Solicitar baja" y "Solicitar cambio de zona" para el tutor de su grupo; "Dar de baja" y "Cambiar de zona" directos para Coordinador y Administrador.
 - **Tutor:** su inicio muestra "Mis solicitudes" con las pendientes y las rechazadas (con el motivo), para cerrar el ciclo de R3.3.
 - **Registro (R3.10):** quién solicitó, quién resolvió y cuándo viven en el `PendingItem`.
@@ -200,7 +215,7 @@ Sin cambios en los datos existentes: `leftOn`, `zoneHistory`, `zoneChanges` y lo
 ## Riesgos y puntos por confirmar
 
 1. **Contrato de la bandeja.** Este diseño se escribe antes que el del spec de asistencia. La tarea C0 lo reconcilia.
-2. **Fecha mínima de la baja.** Interpreté "no anteriores a la última sesión en que quedó presente" como el día siguiente a esa sesión, porque la fecha efectiva ya excluye al niño de las listas. Si prefieres que pueda ser el mismo día, se cambia en `minBajaDate`.
+2. **Fecha mínima de la baja.** Confirmada (D7): el día siguiente a la última sesión en que quedó presente. Se calcula en `minBajaDate`.
 3. **Cambio de zona con fecha futura.** Se aplica al cargar la app tras esa fecha. En producción debe ser una tarea programada del backend.
 4. **Cambios retroactivos de zona.** Con una fecha pasada, las marcas del niño en la zona anterior después de esa fecha dejan de contar en seguimiento. Es coherente con la baja retroactiva (D6), pero cambia reportes ya vistos; el mensaje de confirmación lo advierte.
 5. **Respaldos como archivos.** En el prototipo son ids simulados. Con backend real hace falta almacenamiento cifrado y un plazo de eliminación al revocar.

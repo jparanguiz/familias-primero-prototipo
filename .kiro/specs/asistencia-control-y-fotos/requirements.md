@@ -109,3 +109,41 @@ Estado actual en el código:
 5. El sistema DEBERÁ guardar el número de rostros detectados junto a la foto difuminada como evidencia.
 6. La retención actual (hasta un mes después del fin del tramo) DEBERÁ aplicarse también a la foto difuminada.
 7. CUANDO el difuminado esté activo, la revisión del Coordinador (Requirement 2) DEBERÁ mostrar la foto difuminada y apoyarse en el conteo y en las fotos de ficha.
+
+## Decisiones asumidas (por confirmar)
+
+Propuestas planteadas al Product Owner al revisar este spec. Se aplican en el diseño y las tareas mientras no haya otra indicación. Las marcadas con ⚠ cambian algo ya implementado.
+
+### D1. Diferencia de rostros (Requirement 1)
+
+- La diferencia es **en ambos sentidos**: `|rostros detectados − presentes marcados|`. Con umbral 0, cualquier diferencia pide confirmación y marca el registro para revisión (puede haber más rostros que presentes por adultos o niños de otro grupo).
+- ⚠ Este aviso **reemplaza el tope actual** que impide marcar más presentes que rostros detectados. El guardado nunca se bloquea por la diferencia.
+
+### D2. Asistencia siempre sobre una sesión (Requirements 3 y 4)
+
+- ⚠ Solo se puede pasar asistencia sobre **sesiones abiertas** (de hoy o de días anteriores que no hayan cerrado), más las sesiones cerradas sin registro (Requirement 4, criterio 4). Se elimina la selección manual de zona sin sesión ("Otra zona…") que dejó el spec `tramos-grupos-tutores`.
+- Si un día no tiene sesión, no se registra asistencia: el Administrador crea o ajusta la sesión.
+
+### D3. Aprobaciones (Requirement 4)
+
+- Un primer registro tardío pendiente de aprobación cuenta como **"sin registro"** en los reportes hasta que se apruebe.
+- Aprueba el Coordinador de la zona. El Administrador y el Superusuario también pueden aprobar (si la zona no tiene Coordinador, o si el Coordinador es quien hizo el cambio). **Nadie aprueba lo propio.**
+- Si se rechaza, el registro queda con el valor vigente anterior y el tutor ve el motivo.
+
+### D4. Alcance y orden
+
+- **Para el piloto de enero:** fases A, B y C (control y fin de la biometría).
+- **Fases D y E** (foto con compresión, cola, difuminado y foto compartida) se diseñan y se dejan listas, pero su implementación queda por confirmar. En el prototipo son simulaciones.
+
+### D5. Foto compartida (Requirement 6)
+
+- Al tomar la foto, la app lista los grupos de la misma organización con una sesión que se traslape en horario (de la misma zona o de otra), y el tutor elige con cuáles compartirla.
+- Los otros tutores ven "Foto compartida por X" en su inicio.
+- La comparación se evalúa cuando todos los grupos marcaron. Si hay diferencia sobre el umbral, se marcan todos los registros de esa foto.
+
+### Supuestos adicionales
+
+- **Registros antiguos:** sin `sessionId` se agrupan por zona, día local y grupo. Los que caen fuera de todo tramo (como el del 6 de diciembre) quedan sin sesión y no cuentan en los reportes, igual que hoy.
+- **Ajustes de asistencia** suma tres campos por organización: umbral de diferencia, tamaño máximo de la foto y difuminado de rostros.
+- **Renombre:** `Student.referencePhotoId` pasa a `photoId` (con migración) y los textos hablan de "foto de la ficha".
+- **Ventana de registro tardío:** las sesiones cerradas sin registro se ofrecen al tutor por 30 días.
