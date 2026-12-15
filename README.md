@@ -96,6 +96,7 @@ como si fuera su administrador.
   organización (entra mientras alguna esté activa). Al asignarlo a un tramo se revisan las sesiones
   de todas sus zonas: si chocan en fecha y horario se bloquea (de otra organización solo se informa
   “choque de horario”); mañana en una zona y tarde en otra sí se permite.
+- **Sesiones de hoy**: el inicio del tutor lista sus sesiones del día de todas sus organizaciones (zona, grupo, horario, pendiente o registrada). *Pasar asistencia* preselecciona la sesión en curso o la próxima; sin sesiones hoy, se elige la zona a mano (`src/domain/sessionsToday.ts`).
 - **Grupo** (`Group`): conjunto de niños de una zona a cargo de un tutor en una versión. Cada
   tutor asignado a una zona tiene su grupo (con un solo tutor, un grupo único con todos los
   niños). Al llegar un segundo tutor se crea un grupo vacío y el coordinador reparte los niños;

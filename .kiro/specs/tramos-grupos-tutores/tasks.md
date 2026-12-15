@@ -80,14 +80,14 @@ Rama: `tutor-varias-organizaciones`. Depende de A (sesiones) y B.
 
 Rama: `sesiones-del-dia`. Depende de A, B y C.
 
-- [ ] D1. Dominio
-  - [ ] D1.1 Crear `src/domain/sessionsToday.ts` con `sessionsForTutorOn` y `pickCurrentSession` (en curso, si no la próxima, si no la última del día). _R5.1, R5.2_
-  - [ ] D1.2 Verificar con un script: dos sesiones el mismo día, mañana y tarde, en organizaciones distintas; hora dentro de una, entre ambas y después de ambas; sin sesiones. _R5.2, R5.3_
-- [ ] D2. Pantallas
-  - [ ] D2.1 `app/tutor/index.tsx`: bloque "Sesiones de hoy" con zona, grupo, horario y estado (pendiente o registrada), de todas las organizaciones activas del tutor; mensaje si no hay sesiones. _R5.1, R5.3_
-  - [ ] D2.2 `app/asistencia/foto.tsx` y `revision.tsx`: recibir `sessionId`, preseleccionar la sesión en curso o la próxima, guardar `sessionId` en el registro; sin sesiones, selección manual de zona como hoy. _R5.2, R5.3_
-- [ ] D3. Documentación y entrega
-  - [ ] D3.1 Manual de usuario y README; `tsc`, `expo export`, PR "Sesiones del día", merge, deploy en verde, revisión del sitio. Reportar y cerrar el spec.
+- [x] D1. Dominio
+  - [x] D1.1 Crear `src/domain/sessionsToday.ts` con `sessionsForTutorOn` y `pickCurrentSession` (en curso, si no la próxima, si no la última del día). _R5.1, R5.2_
+  - [x] D1.2 Verificar con un script: dos sesiones el mismo día, mañana y tarde, en organizaciones distintas; hora dentro de una, entre ambas y después de ambas; sin sesiones. _R5.2, R5.3_
+- [x] D2. Pantallas
+  - [x] D2.1 `app/tutor/index.tsx`: bloque "Sesiones de hoy" con zona, grupo, horario y estado (pendiente o registrada), de todas las organizaciones activas del tutor; mensaje si no hay sesiones. _R5.1, R5.3_
+  - [x] D2.2 `app/asistencia/foto.tsx` y `revision.tsx`: recibir `sessionId`, preseleccionar la sesión en curso o la próxima, guardar `sessionId` en el registro; sin sesiones, selección manual de zona como hoy. _R5.2, R5.3_
+- [x] D3. Documentación y entrega
+  - [x] D3.1 Manual de usuario y README; `tsc`, `expo export`, PR "Sesiones del día", merge, deploy en verde, revisión del sitio. Reportar y cerrar el spec.
 
 ## Fuera de alcance
 

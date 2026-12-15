@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import Svg, { Circle, Rect } from 'react-native-svg';
 
@@ -10,6 +10,8 @@ import { Banner } from '@/components/Banner';
 import { useActiveVersion } from '@/components/VersionPicker';
 import { useAppStore } from '@/store/AppStore';
 import { useSession } from '@/store/SessionStore';
+import { useTutorSessionsToday } from '@/store/useTutorSessions';
+import { pickCurrentSession, timeKey } from '@/domain/sessionsToday';
 import { useAttendanceFlow } from '@/store/AttendanceFlow';
 import { useCanTakeAttendance, useVisibleZoneIds } from '@/store/useScope';
 import { simulateRecognition } from '@/domain/faceRecognition';
@@ -37,8 +39,16 @@ function DetectionOverlay() {
 export default function FotoCurso() {
   const router = useRouter();
   const { getZone, listStudents, groupOfTutor } = useAppStore();
-  const { session } = useSession();
+  const { session, setActiveOrgId, setActiveVersionId, activeVersionId } = useSession();
+  const params = useLocalSearchParams<{ sessionId?: string }>();
   const { active } = useActiveVersion();
+  const { sessions: todaySessions } = useTutorSessionsToday();
+  // Sesión elegida: la que se abrió desde el inicio, o la en curso / próxima del día.
+  const [sessionId, setSessionId] = useState<string | null>(() =>
+    params.sessionId ? String(params.sessionId) : pickCurrentSession(todaySessions, timeKey())?.sessionId ?? null
+  );
+  const [manualZone, setManualZone] = useState(false);
+  const selected = !manualZone ? todaySessions.find((x) => x.sessionId === sessionId) : undefined;
   const { setTarget, setResult } = useAttendanceFlow();
   const canTake = useCanTakeAttendance();
   const myZones = useVisibleZoneIds(active?.id ?? null);
@@ -46,6 +56,14 @@ export default function FotoCurso() {
   const [processing, setProcessing] = useState(false);
   const [zoneId, setZoneId] = useState<string | null>(myZones[0] ?? null);
 
+  // Al elegir una sesión se cambia a su organización, versión y zona.
+  useEffect(() => {
+    if (!selected) return;
+    if (session?.activeOrgId !== selected.orgId) setActiveOrgId(selected.orgId);
+    if (activeVersionId !== selected.versionId) setActiveVersionId(selected.versionId);
+    setZoneId(selected.zoneId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.sessionId]);
   useEffect(() => {
     if (!zoneId && myZones.length) setZoneId(myZones[0]);
   }, [myZones, zoneId]);
@@ -102,11 +120,30 @@ export default function FotoCurso() {
         showBack
         backLabel="Inicio"
         title="Asistencia de hoy"
-        subtitle={active ? `${versionLabel(active)} · ${getZone(zoneId ?? '')?.name ?? 'elige zona'}` : ''}
+        subtitle={active ? `${versionLabel(active)} · ${getZone(zoneId ?? '')?.name ?? 'elige zona'}${selected ? ` · ${selected.startTime}–${selected.endTime}` : ''}` : ''}
         step="Foto"
       />
 
-      {myZones.length > 1 ? (
+      {todaySessions.length > 0 && !manualZone ? (
+        <View style={styles.zoneRow}>
+          {todaySessions.map((x) => {
+            const on = selected?.sessionId === x.sessionId;
+            return (
+              <Pressable key={x.sessionId} onPress={() => setSessionId(x.sessionId)} style={[styles.zoneChip, on && styles.zoneChipActive]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+                <Text style={[styles.zoneText, on && styles.zoneTextActive]}>
+                  {x.startTime} · {x.zoneName}{x.status === 'registrada' ? ' ✓' : ''}
+                </Text>
+              </Pressable>
+            );
+          })}
+          <Pressable onPress={() => setManualZone(true)} style={styles.zoneChip} accessibilityRole="button">
+            <Text style={styles.zoneText}>Otra zona…</Text>
+          </Pressable>
+        </View>
+      ) : todaySessions.length === 0 ? (
+        <Banner tone="info" text="No tienes sesiones hoy. Elige la zona manualmente." />
+      ) : null}
+      {(manualZone || todaySessions.length === 0) && myZones.length > 1 ? (
         <View style={styles.zoneRow}>
           {myZones.map((z) => {
             const activeZone = zoneId === z;
