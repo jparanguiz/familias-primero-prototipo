@@ -48,6 +48,12 @@ export default function FotoCurso() {
     params.sessionId ? String(params.sessionId) : pickCurrentSession(todaySessions, timeKey())?.sessionId ?? null
   );
   const [manualZone, setManualZone] = useState(false);
+  // Al recargar directamente en esta ruta, las sesiones llegan después del primer render:
+  // si aún no hay sesión elegida (y no vino por parámetro), se calcula cuando carguen.
+  useEffect(() => {
+    if (sessionId || params.sessionId || manualZone || todaySessions.length === 0) return;
+    setSessionId(pickCurrentSession(todaySessions, timeKey())?.sessionId ?? null);
+  }, [todaySessions, sessionId, params.sessionId, manualZone]);
   const selected = !manualZone ? todaySessions.find((x) => x.sessionId === sessionId) : undefined;
   const { setTarget, setResult } = useAttendanceFlow();
   const canTake = useCanTakeAttendance();
@@ -69,8 +75,11 @@ export default function FotoCurso() {
   }, [myZones, zoneId]);
 
   useEffect(() => {
-    if (active && zoneId) setTarget(active.id, zoneId);
-  }, [active, zoneId, setTarget]);
+    // La sesión solo viaja si corresponde a la zona y versión elegidas (no en selección manual).
+    const chosen = selected && active && selected.zoneId === zoneId && selected.versionId === active.id ? selected.sessionId : null;
+    if (active && zoneId) setTarget(active.id, zoneId, chosen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, zoneId, setTarget, selected?.sessionId]);
 
   if (!canTake) {
     return (

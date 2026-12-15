@@ -9,6 +9,8 @@ export interface DraftEntry {
 interface AttendanceFlowState {
   versionId: string | null;
   zoneId: string | null;
+  /** Sesión elegida en la foto (null = selección manual de zona). */
+  sessionId: string | null;
   detectedCount: number;
   photoTaken: boolean;
   entries: DraftEntry[];
@@ -16,7 +18,7 @@ interface AttendanceFlowState {
 }
 
 interface AttendanceFlowValue extends AttendanceFlowState {
-  setTarget: (versionId: string, zoneId: string) => void;
+  setTarget: (versionId: string, zoneId: string, sessionId?: string | null) => void;
   setResult: (args: { detectedCount: number; entries: DraftEntry[]; unassigned: number }) => void;
   toggleStatus: (studentId: string) => void;
   assignUnidentified: (studentId: string) => void;
@@ -26,6 +28,7 @@ interface AttendanceFlowValue extends AttendanceFlowState {
 const defaultState: AttendanceFlowState = {
   versionId: null,
   zoneId: null,
+  sessionId: null,
   detectedCount: 0,
   photoTaken: false,
   entries: [],
@@ -40,7 +43,7 @@ export function AttendanceFlowProvider({ children }: { children: React.ReactNode
   const value = useMemo<AttendanceFlowValue>(
     () => ({
       ...state,
-      setTarget: (versionId, zoneId) => setState((p) => ({ ...p, versionId, zoneId })),
+      setTarget: (versionId, zoneId, sessionId = null) => setState((p) => ({ ...p, versionId, zoneId, sessionId })),
       setResult: ({ detectedCount, entries, unassigned }) =>
         setState((p) => ({ ...p, detectedCount, entries, unassigned, photoTaken: true })),
       toggleStatus: (studentId) =>
